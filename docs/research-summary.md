@@ -40,7 +40,7 @@ Source: [EV Charger Marketplace Idea shared conversation](https://chatgpt.com/sh
 
 ## Execution order
 
-The repository roadmap governs delivery: finish coherent cross-platform UI and native review first, then close backend correctness gaps (especially PostgreSQL booking lifecycle/concurrency), then perform performance/security/platform/release checks. The research's example rates and platform percentage are illustrations only and are not configured as commercial policy.
+The Web/shared UI milestone is complete for the current MVP and has a live walkthrough; native device builds and accessibility review remain environment-dependent. Backend work is now underway: PostgreSQL booking/payment/session/review lifecycle checks pass, and the next readiness work is broader verified data, operations, security/performance evidence, and real provider integrations. The research's example rates and platform percentage are illustrations only and are not configured as commercial policy.
 
 ## Verified starter catalogue (2026-11-15)
 

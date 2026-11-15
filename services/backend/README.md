@@ -36,7 +36,7 @@ $env:CHARGESHARE_POSTGRES_TEST_PASSWORD='chargeshare_test_runner_local_2026'
 .\mvnw.cmd '-Dchargeshare.postgres.integration=true' '-Dtest=PostgresBookingIntegrationTests' test
 ```
 
-The five checks cover overlapping concurrent requests, idempotent replay, owner acceptance, expiry and rebooking, signed payment callback idempotency, two-party session completion, and one-time reviews. They do not cover real provider settlement, refunds, or disputes.
+The six checks cover overlapping concurrent requests, idempotent replay, owner acceptance, expiry and rebooking, signed payment callback idempotency, two-party session completion, one-time reviews, and the source-backed starter catalogue match. They do not cover real provider settlement, refunds, or disputes.
 # Account deletion
 
 `DELETE /api/v1/me/account` requires an authenticated user session. It returns `204` after revoking sessions and redacting profile and listing data. It returns `409` while active bookings, payment reconciliation, or disputes remain; staff accounts must use the future staff offboarding workflow. Historical booking/payment/audit records are retained against a phone-free tombstone account as described in `docs/security-privacy.md`.
