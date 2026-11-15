@@ -26,7 +26,7 @@ npm run lint
 npx tsc --noEmit
 ```
 
-Map tiles, production OTP/SMS, real payment-provider checkout and push SDKs are deferred until providers are selected. In the `dev` profile, an owner-approved request can use a clearly labelled mock checkout; a signed simulated callback confirms the reservation without moving money. The vehicle picker reads the shared catalogue; it will show no choices until real catalogue records are reviewed and loaded. Verified-compatible listings can receive expiring owner-review requests.
+Map tiles, production OTP/SMS, real payment-provider checkout and push SDKs are deferred until providers are selected. In the `dev` profile, an owner-approved request can use a clearly labelled mock checkout; a signed simulated callback confirms the reservation without moving money. The shared catalogue currently includes a source-backed 2024 MG Comet EV Executive and Statiq 3.3 kW Type 2 AC example; broader vehicle and charger coverage remains limited. Verified-compatible listings can receive expiring owner-review requests.
 
 See the [Expo SDK 58 documentation](https://docs.expo.dev/versions/v58.0.0/).
 

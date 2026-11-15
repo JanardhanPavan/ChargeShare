@@ -277,3 +277,8 @@
 - Verification: regular backend suite passed 53 tests with six opt-in PostgreSQL tests skipped. The separate PostgreSQL 16.4 integration run passed all six tests. V14 applied to both the isolated `chargeshare_test` database and the live demo database.
 - Launched the updated API at `http://localhost:8182` and Expo Web at `http://localhost:8093`. Signed into the synthetic account, added/selected the Comet, and searched with generic Hyderabad coordinates. Discovery correctly showed zero scheduled chargers because no physical listing is verified and available. No charger listing was fabricated.
 - Mobile live demo review is Web-only. Native builds/review, real OTP/payment integrations, and a bookable physical charger remain open.
+
+## 2026-11-15 — continuous integration gates
+- Added `.github/workflows/ci.yml` for pushes, pull requests, and manual runs. Separate jobs run the Maven backend suite, the six opt-in PostgreSQL/PostGIS lifecycle checks against a disposable service database, and mobile ESLint, TypeScript, unit tests, and Expo Web export.
+- Validated workflow YAML with the repository's `js-yaml` package and ran `git diff --check`. The remote workflow has not run yet because the GitHub repository has not been created/pushed.
+- Updated mobile setup guidance to describe the current small sourced catalogue rather than an empty catalogue. Broader catalogue coverage and native Android/iOS release checks remain outstanding.
