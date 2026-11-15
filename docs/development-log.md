@@ -296,3 +296,10 @@
 - Built the image locally and smoke-checked the production profile against local PostgreSQL: health returned UP, the configured CORS preflight was accepted, and development OTP/mock-payment flows were unavailable.
 - Converted the production-profile regression check to exercise the real embedded HTTP server. The full backend suite passed: 53 tests, 0 failures/errors, 6 opt-in PostgreSQL tests skipped. The initial sandbox run could not start Tomcat's loopback probe; the same suite passed when run with local networking enabled.
 - `git diff --check` passed. Remote workflow execution still awaits publishing the repository.
+
+## 2026-11-15 — Playwright setup and frontend quality audit
+- Added Playwright Test + Chromium, desktop/mobile Chromium project configuration, and signed-out route/auth-profile e2e coverage; TypeScript and ESLint passed. The first local run exposed warm Metro server timing and route/session loading behavior; an isolated clean-cache run rendered the signed-out routes and OTP form, while the main test run remains incomplete and A9 is blocked pending a complete green rerun.
+- Captured desktop and 390 × 844 discovery screenshots in `docs/screens/`.
+- Lighthouse 13.6.0 on the local discovery screen: mobile 61/95/100/80 and desktop 79/95/100/80 (Performance/Accessibility/Best Practices/SEO). These miss the >=90 performance and SEO gates; A8 remains blocked after its one retry.
+- Mobile lint (including e2e files), TypeScript, 11 unit tests, and Expo Web export passed after adding the Playwright setup.
+- Registered GitHub, Playwright, Context7, and workspace-scoped Filesystem MCP servers in Codex. GitHub CLI 2.104.0 is installed; the first device auth flow did not persist (`gh auth status` reports no login).

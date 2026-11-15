@@ -1,7 +1,54 @@
+# ChargeShare execution progress
+
+Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-model.md`, `docs/security-privacy.md`, `docs/roadmap.md`, and `docs/research-summary.md`. Stack: Expo React Native + TypeScript, Spring Boot modular monolith, PostgreSQL/PostGIS, Docker Compose; Redis is optional where justified.
+
+## Step 0 — Discover
+- [x] Requirements, architecture, data model, security/privacy, roadmap, and research summary reviewed.
+- [x] Existing implementation, test, and deployment status inspected.
+
+## Step 1 — GitHub foundation
+- [x] Git repository, README, ignore rules, license, and initial project history exist.
+- [x] Commit after each completed logical unit.
+- [ ] Create `ChargeShare` GitHub repository, set remote, and push. GitHub web sign-in is still required for repository creation; the connected GitHub MCP has no create-repository operation.
+
+## Phase A — Frontend
+- [x] A1–A7 Web/shared Expo UI, navigation, themes, auth/onboarding, discovery, booking, host, bookings/profile/payments/reviews, accessibility and empty/loading/error states are implemented.
+- [ ] A8 Lighthouse >=90 evidence. BLOCKED after 1 retry: mobile scores Performance 61, Accessibility 95, Best Practices 100, SEO 80; desktop 79/95/100/80. Native device layout and interaction acceptance also remain.
+- [ ] A9 Playwright e2e and visual regression. BLOCKED after 1 retry: the local 8093 run failed 2/4 desktop cases (tab navigation did not change route; Account and Bookings stayed loading), and remaining tests were interrupted. An isolated warm-cache reproduction on 8094 rendered signed-out screens and OTP form; no source fix was indicated. Rerun after server readiness is deterministic.
+- [ ] `docs/UI_DEMO.md`, walkthrough screenshots in `docs/screens/`, and mocked-flow inventory.
+- [ ] Native Android/iOS review; Android SDK/adb and EAS credentials are unavailable; iOS requires macOS/Xcode.
+
+## Phase B — Backend
+- [x] B1 API, Docker Compose/PostGIS, migrations V1–V14 and seed foundations exist.
+- [x] B2 development identity/profile/garage flows exist; production OTP remains deferred.
+- [x] B3 charger listing, review, availability and discovery APIs exist; physical charger evidence and broader authoritative catalogue remain.
+- [x] B4 booking/session/review lifecycle and PostgreSQL concurrency integration tests exist; refunds/disputes remain.
+- [x] B5 mock HMAC payment callback exists; provider, fees, refunds, payout and settlement remain.
+- [ ] B6 OpenAPI, schema validation, rate limiting, structured logging and error-handling acceptance review.
+- [x] B7 mobile uses the backend for implemented development flows; verify mock isolation and coverage.
+- [ ] B8 contract, UI-to-real-API e2e and k6 baseline evidence.
+- [ ] B9 `docs/BACKEND_DEMO.md` and captured host-to-driver demo.
+- [x] Non-root API container, CI image build, and production-profile HTTP guard committed in `2fa56d6`.
+
+## Phase C — Security testing and fixes
+- [ ] C1–C8 localhost/Compose-only dependency, SAST, secret, container, web, auth, authorization, injection, business-logic, infrastructure and resilience scans; record/fix findings with regression tests and rerun clean.
+- [ ] C9 `docs/SECURITY_REPORT.md`, `SECURITY.md`, security CI, and residual risk notes.
+
+## Phase D — Final verification
+- [ ] Fresh clone startup, full suites, Lighthouse, mobile/desktop e2e and final security rescan.
+
 ## Current verification snapshot
 - Backend regular suite: 53 tests, 0 failures/errors, 6 opt-in PostgreSQL tests skipped. Production-profile real HTTP checks passed with local networking enabled.
 - PostgreSQL lifecycle suite separately passed all 6 integration tests.
-- Mobile lint, TypeScript, 11 unit tests, and Expo Web export previously passed.
+- Mobile lint (including e2e files), TypeScript, 11 unit tests, and Expo Web export pass. Playwright route/auth e2e remain blocked as recorded under A9.
 - Docker image build and local smoke check passed (non-root user, health UP, allowed CORS preflight accepted, production mock/OTP flows unavailable).
 - GitHub Actions workflow defines backend, PostgreSQL, container build, and mobile/Web jobs; YAML was validated locally, remote run awaits repository publishing.
-- Current change set has passing backend tests and `git diff --check`; commit this unit next.
+- Playwright package and Chromium installed. `npm audit` currently reports 11 vulnerabilities (10 moderate, 1 high); investigate in security phase.
+- Codex MCP config now includes `github`, `playwright`, `context7`, and `filesystem` (filesystem scope: ChargeShare only). `GITHUB_PAT_TOKEN` is not set; `gh auth status` still reports no login after the first device flow.
+
+## Production blockers
+- BLOCKED (needs owner): GitHub sign-in/repository creation and push; native Android/iOS build identity/device acceptance; production OTP, maps, payments/payouts and push credentials/onboarding; hosting/domain/TLS; physical charger evidence/operations; legal/privacy/insurance review; OCPP hardware; independent penetration test and scale target.
+- TBD: commercial fee/pricing/cancellation policy and measured pilot SLOs.
+
+## Security findings
+- None confirmed yet. npm audit dependency findings are pending triage; do not report the security phase clean.

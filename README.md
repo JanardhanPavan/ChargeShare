@@ -8,7 +8,7 @@ Milestone 1 is documented in [docs](docs/). The Expo SDK 58 app connects develop
 
 The **current local demo is running** at [http://localhost:8093](http://localhost:8093), with API health at [http://localhost:8182/api/v1/health](http://localhost:8182/api/v1/health). It uses development OTP and mock payments. Setup, the synthetic demo account, tested flows, and limitations are in [docs/live-demo.md](docs/live-demo.md).
 
-The original shared research conversation and its master prompt have been reviewed and distilled in [docs/research-summary.md](docs/research-summary.md). The summary maps product decisions, safety and reliability guardrails, and remaining work to the current roadmap.
+The original shared research conversation and its master prompt have been reviewed and distilled in [docs/research-summary.md](docs/research-summary.md). The summary maps product decisions, safety and reliability guardrails, and remaining work to the current roadmap. See the [UI demo walkthrough](docs/UI_DEMO.md) for screen captures, mocked flows, and test commands.
 
 ## Prerequisites
 

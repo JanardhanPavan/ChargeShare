@@ -12,8 +12,12 @@
 .maven-cache/
 # Node / Expo
 node_modules/
+/.worktrees/
+/tmp/
 .expo/
 dist/
+apps/mobile/playwright-report/
+apps/mobile/test-results/
 web-build/
 npm-debug.log*
 # Mobile
