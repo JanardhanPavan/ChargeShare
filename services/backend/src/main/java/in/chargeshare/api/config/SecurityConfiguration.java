@@ -32,7 +32,7 @@ public class SecurityConfiguration {
 	}
 
 	@Bean
-	CorsConfigurationSource apiCorsConfiguration(@Value("${chargeshare.cors.allowed-origins:http://localhost:8081,http://127.0.0.1:8081}") String allowedOrigins) {
+	CorsConfigurationSource apiCorsConfiguration(@Value("${chargeshare.cors.allowed-origins}") String allowedOrigins) {
 		CorsConfiguration configuration = new CorsConfiguration();
 		configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(origin -> !origin.isEmpty()).toList());
 		configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));

@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 		"spring.datasource.password=",
 		"spring.jpa.hibernate.ddl-auto=none",
 		"spring.flyway.enabled=false",
+		"chargeshare.cors.allowed-origins=https://app.chargeshare.example",
 		"chargeshare.auth.development-otp-enabled=true"
 })
 @AutoConfigureMockMvc

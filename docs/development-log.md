@@ -286,3 +286,7 @@
 ## 2026-11-15 — Java 21 Mockito agent and current suite rerun
 - Configured Maven Surefire to start Mockito as a test JVM agent. Java 21 restricts dynamic self-attachment; the prior Windows test attempt stalled after Mockito/Byte Buddy reported an attach-pipe error. The explicit agent configuration resolves the managed `mockito-core` artifact from Maven's active local repository.
 - Verification: backend suite passed 53 tests with six opt-in PostgreSQL checks skipped; the separate PostgreSQL 16.4 run passed all six checks. Mobile ESLint, TypeScript, all 11 unit tests, and Expo Web export also passed in this run.
+
+## 2026-11-15 — production profile configuration guard
+- Removed local database credentials and localhost CORS defaults from the base API profile. Moved those defaults to `dev`; H2 test settings remain in `test`. Production now requires database URL/username/password and explicit CORS origins, and fixes development OTP/mock payments off. Error responses omit messages and stack traces.
+- Verification: regular backend suite passed 53 tests with six PostgreSQL-only tests skipped; the separate PostgreSQL 16.4 suite passed all six. Running the production profile without database settings exited during startup rather than falling back to local credentials.
