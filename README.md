@@ -2,6 +2,8 @@
 
 Peer-to-peer EV charger-sharing marketplace, initially targeting a Hyderabad pilot. The intended stack is Expo React Native, Java/Spring Boot modular monolith, PostgreSQL/PostGIS, and Redis where justified.
 
+Repository: [JanardhanPavan/ChargeShare](https://github.com/JanardhanPavan/ChargeShare) (public).
+
 ## Status
 
 Milestone 1 is documented in [docs](docs/). The Expo SDK 58 app connects development sign-in, the vehicle garage, owner listing/availability management, nearby discovery, driver booking requests/history/cancellation and mock checkout, two-party session confirmations, driver reviews, support cases, and owner booking workflows to the API. Device foreground location is optional; manual coordinates are supported. The discovery home now has a map-led schematic preview and shared primary navigation; it does not use live map tiles or represent charger coverage. The Spring Boot 4.1.2 API includes public paginated catalogue reads, evidence-gated compatibility, audited listing review, owner availability, PostGIS radius discovery, session history, reviews, and a restricted support queue. Payment simulation confirms only through a signed callback in dev/test profiles and moves no real money. No real payment provider or authoritative catalogue facts are connected. Local PostGIS and Redis services are defined in `compose.yaml`.

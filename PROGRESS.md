@@ -9,7 +9,7 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 ## Step 1 — GitHub foundation
 - [x] Git repository, README, ignore rules, license, and initial project history exist.
 - [x] Commit after each completed logical unit.
-- [x] `https://github.com/JanardhanPavan/ChargeShare` exists (public), `origin` is configured, GitHub CLI is authenticated, and commits through `3abf9be` are pushed. Gitleaks 8.30.1 scanned all 7 commits before the initial push and found no leaks.
+- [x] `https://github.com/JanardhanPavan/ChargeShare` exists (public), `origin` is configured, GitHub CLI is authenticated, and commits through `c3fbc63` are pushed. Gitleaks 8.30.1 scanned all 7 commits before the initial push and found no leaks.
 
 ## Phase A — Frontend
 - [x] A1–A7 Web/shared Expo UI, navigation, themes, auth/onboarding, discovery, booking, host, bookings/profile/payments/reviews, accessibility and empty/loading/error states are implemented.
