@@ -13,6 +13,16 @@ For local development, start Postgres/PostGIS with `docker compose up -d postgre
 
 The default profile has no local database or CORS fallbacks. Start local development with the `dev` profile. The `production` profile requires `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, and `CHARGESHARE_CORS_ALLOWED_ORIGINS`; it disables development OTP and mock payments. The deployment must supply a managed database, secrets, and exact HTTPS browser origins.
 
+## Container image
+
+Build the API image from the repository root:
+
+```bash
+docker build --file services/backend/Dockerfile --tag chargeshare-api:local services/backend
+```
+
+The image runs as UID 10001 on port 8080 and contains only the packaged API and Java runtime. For deployment, set `SPRING_PROFILES_ACTIVE=production` and provide database credentials and exact browser origins through the platform's secret/environment mechanism. Terminate TLS at a trusted ingress or load balancer. Do not bake secrets into the image or container build arguments.
+
 Maven is not installed globally; the Maven Wrapper downloads the declared Maven distribution when first used. The test profile uses in-memory H2 with migrations disabled; it exercises the HTTP/session/garage flow but is not a substitute for applying PostgreSQL/PostGIS migrations.
 
 ## PostgreSQL booking integration checks

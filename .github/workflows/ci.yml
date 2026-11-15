@@ -92,3 +92,11 @@ jobs:
       - run: npm test
       - name: Verify Web production export
         run: npx expo export --platform web
+
+  backend-image:
+    name: Build backend container
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build runtime image
+        run: docker build --pull --file services/backend/Dockerfile --tag chargeshare-api:ci services/backend

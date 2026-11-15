@@ -290,3 +290,9 @@
 ## 2026-11-15 — production profile configuration guard
 - Removed local database credentials and localhost CORS defaults from the base API profile. Moved those defaults to `dev`; H2 test settings remain in `test`. Production now requires database URL/username/password and explicit CORS origins, and fixes development OTP/mock payments off. Error responses omit messages and stack traces.
 - Verification: regular backend suite passed 53 tests with six PostgreSQL-only tests skipped; the separate PostgreSQL 16.4 suite passed all six. Running the production profile without database settings exited during startup rather than falling back to local credentials.
+
+## 2026-11-15 — backend container and production HTTP guard
+- Added a multi-stage backend image using Temurin 21, running as UID/GID 10001, plus a GitHub Actions image build gate.
+- Built the image locally and smoke-checked the production profile against local PostgreSQL: health returned UP, the configured CORS preflight was accepted, and development OTP/mock-payment flows were unavailable.
+- Converted the production-profile regression check to exercise the real embedded HTTP server. The full backend suite passed: 53 tests, 0 failures/errors, 6 opt-in PostgreSQL tests skipped. The initial sandbox run could not start Tomcat's loopback probe; the same suite passed when run with local networking enabled.
+- `git diff --check` passed. Remote workflow execution still awaits publishing the repository.

@@ -27,7 +27,7 @@ Copy `.env.example` to `.env`, then run `docker compose up -d`; inspect with `do
 ## Milestones
 
 1. Requirements and architecture — documented.
-2. Repository and runnable foundation — in progress; mobile checks pass, all 14 migrations validate on PostgreSQL/PostGIS 16, and the local API/Web demo is running. A GitHub Actions workflow now defines backend, PostgreSQL lifecycle and mobile/Web gates; remote workflow results await publishing the repository. Android/iOS builds and deployment remain.
+2. Repository and runnable foundation — in progress; mobile checks pass, all 14 migrations validate on PostgreSQL/PostGIS 16, and the local API/Web demo is running. A non-root API container image and GitHub Actions gates now cover backend, PostgreSQL lifecycle, container build, and mobile/Web checks; remote workflow results await publishing the repository. Android/iOS builds and deployment remain.
 3. Development auth, profiles, catalogue, compatibility — verified MG Comet EV Executive (2024)/Statiq Type 2 AC starter data and source-backed compatibility are seeded; broader authoritative catalogue coverage and production OTP remain.
 4. Charger registration and discovery — owner listing/review, availability, and mobile discovery are implemented; PostgreSQL availability and PostGIS search were exercised with temporary local fixtures; live map tiles/interactions and evidence capture remain.
 5. Booking and concurrency controls — booking/payment/session/review workflows and mobile driver/owner flows pass H2-backed tests; full lifecycle and row-lock behavior still need PostgreSQL-backed verification; financial disputes/refunds remain.
