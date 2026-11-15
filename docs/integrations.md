@@ -18,3 +18,12 @@ If an MCP use case is later approved:
 
 A possible first MCP tool set would be `search_compatible_chargers` (approximate location, freshness and compatibility status), `get_booking_status` (authorized user only), and `get_vehicle_catalogue`. Do not expose payment instruments, OTPs, payout credentials, charger access codes, or unrestricted location history.
 
+## Codex developer MCP setup
+
+The user's Codex configuration now registers GitHub, Playwright, Context7, and Filesystem servers. The Filesystem server is restricted to `D:\ChargeShare`. These are development tools; the ChargeShare app itself does not depend on them.
+
+- Playwright MCP runs with `npx @playwright/mcp@latest`; the app's local browser suite uses `@playwright/test` and `npm run test:e2e`.
+- Context7 runs with `npx -y @upstash/context7-mcp@latest` for current library documentation.
+- Filesystem MCP runs with `npx -y @modelcontextprotocol/server-filesystem D:\ChargeShare`, launched through `cmd /c` on Windows.
+- GitHub MCP points to `https://api.githubcopilot.com/mcp/` and reads `GITHUB_PAT_TOKEN` from the user environment. Keep that token out of the repository. GitHub CLI authentication and the connected GitHub app integration are also available; a separate PAT is only needed to activate the configured GitHub MCP server.
+
