@@ -282,3 +282,7 @@
 - Added `.github/workflows/ci.yml` for pushes, pull requests, and manual runs. Separate jobs run the Maven backend suite, the six opt-in PostgreSQL/PostGIS lifecycle checks against a disposable service database, and mobile ESLint, TypeScript, unit tests, and Expo Web export.
 - Validated workflow YAML with the repository's `js-yaml` package and ran `git diff --check`. The remote workflow has not run yet because the GitHub repository has not been created/pushed.
 - Updated mobile setup guidance to describe the current small sourced catalogue rather than an empty catalogue. Broader catalogue coverage and native Android/iOS release checks remain outstanding.
+
+## 2026-11-15 — Java 21 Mockito agent and current suite rerun
+- Configured Maven Surefire to start Mockito as a test JVM agent. Java 21 restricts dynamic self-attachment; the prior Windows test attempt stalled after Mockito/Byte Buddy reported an attach-pipe error. The explicit agent configuration resolves the managed `mockito-core` artifact from Maven's active local repository.
+- Verification: backend suite passed 53 tests with six opt-in PostgreSQL checks skipped; the separate PostgreSQL 16.4 run passed all six checks. Mobile ESLint, TypeScript, all 11 unit tests, and Expo Web export also passed in this run.
