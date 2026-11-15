@@ -1,8 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Appearance, Platform, useColorScheme } from 'react-native';
-import * as SecureStore from 'expo-secure-store';
+import { readAppearanceMode, writeAppearanceMode, type AppearanceMode } from './appearanceStorage';
 
-export type AppearanceMode = 'system' | 'light' | 'dark';
+export type { AppearanceMode } from './appearanceStorage';
 
 type AppearanceContextValue = {
   mode: AppearanceMode;
@@ -10,7 +10,6 @@ type AppearanceContextValue = {
   setMode: (mode: AppearanceMode) => void;
 };
 
-const STORAGE_KEY = 'chargeshare.appearance.mode';
 const AppearanceContext = createContext<AppearanceContextValue | null>(null);
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
@@ -19,7 +18,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const isDark = mode === 'dark' || (mode === 'system' && systemScheme === 'dark');
 
   useEffect(() => {
-    void readMode().then((savedMode) => { if (savedMode) setModeState(savedMode); });
+    void readAppearanceMode().then((savedMode) => { if (savedMode) setModeState(savedMode); });
   }, []);
 
   useEffect(() => {
@@ -31,7 +30,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     isDark,
     setMode: (nextMode) => {
       setModeState(nextMode);
-      void writeMode(nextMode);
+      void writeAppearanceMode(nextMode);
     },
   }), [isDark, mode]);
 
@@ -49,29 +48,6 @@ type StyleMap = Record<string, unknown>;
 export function useThemeStyles<T extends StyleMap>(lightStyles: T): T {
   const { isDark } = useAppearance();
   return useMemo(() => isDark ? recolor(lightStyles) as T : lightStyles, [isDark, lightStyles]);
-}
-
-async function readMode(): Promise<AppearanceMode | null> {
-  try {
-    const saved = Platform.OS === 'web'
-      ? (typeof window === 'undefined' ? null : window.localStorage.getItem(STORAGE_KEY))
-      : await SecureStore.getItemAsync(STORAGE_KEY);
-    return saved === 'system' || saved === 'light' || saved === 'dark' ? saved : null;
-  } catch {
-    return null;
-  }
-}
-
-async function writeMode(mode: AppearanceMode) {
-  try {
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined') window.localStorage.setItem(STORAGE_KEY, mode);
-    } else {
-      await SecureStore.setItemAsync(STORAGE_KEY, mode);
-    }
-  } catch {
-    // Appearance remains active for this session even if local persistence is unavailable.
-  }
 }
 
 function recolor(value: unknown, property = ''): unknown {

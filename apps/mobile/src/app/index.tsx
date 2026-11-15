@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import * as Location from 'expo-location';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import type { Metadata } from 'expo-router/server';
 import { ApiError, api, type ChargerSearchResponse, type GarageVehicle } from '../services/api';
 import { readSessionToken } from '../services/session';
 import PrimaryTabBar from '../components/PrimaryTabBar';
@@ -16,6 +16,16 @@ const MUTED = '#68766f';
 const GREEN = '#176b4d';
 const PALE = '#eff5f1';
 const SEARCH_FRESHNESS_MS = 5 * 60_000;
+
+export function generateMetadata(): Metadata {
+  const title = 'ChargeShare | Find and share EV chargers';
+  const description = 'Discover compatible private EV chargers, compare availability, and request a booking from a local host.';
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: 'website' },
+  };
+}
 
 export default function DiscoveryScreen() {
   const styles = useThemeStyles(baseStyles);
@@ -69,6 +79,7 @@ export default function DiscoveryScreen() {
     setLoadingLocation(true);
     setMessage('');
     try {
+      const Location = await import('expo-location');
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') {
         setMessage('Location permission was not granted. Enter coordinates to search manually.');
