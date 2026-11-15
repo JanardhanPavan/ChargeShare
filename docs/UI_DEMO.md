@@ -38,4 +38,4 @@ The intended flows explain request, owner approval, and payment-confirmation sta
 
 ## Current frontend evidence
 
-Playwright Test is configured for desktop and mobile Chromium. The local end-to-end suite still needs a complete green run after a warm-cache startup; see [PROGRESS.md](../PROGRESS.md). Lighthouse 13.6.0 scores on the Explore screen are recorded there, and they do not yet meet the 90-point performance and SEO targets.
+Playwright Test is configured for desktop and mobile Chromium. The complete route/auth suite remains blocked before assertions during local route warm-up; see [PROGRESS.md](../PROGRESS.md). Lighthouse 13.6.0 on the optimized static production preview scores 91/93/100/100 on mobile and 100/93/100/100 on desktop (Performance/Accessibility/Best Practices/SEO). These scores meet the 90-point target. The current screenshots cover the Explore screen on desktop and a 390-by-844 mobile viewport.

@@ -9,13 +9,13 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 ## Step 1 — GitHub foundation
 - [x] Git repository, README, ignore rules, license, and initial project history exist.
 - [x] Commit after each completed logical unit.
-- [x] `https://github.com/JanardhanPavan/ChargeShare` exists (public), `origin` is configured, GitHub CLI is authenticated, and commits through `214b327` are pushed. Gitleaks 8.30.1 scanned all 7 commits before the initial push and found no leaks.
+- [x] `https://github.com/JanardhanPavan/ChargeShare` exists (public), `origin` is configured, GitHub CLI is authenticated, and commits through `c6250f8` are pushed. Gitleaks 8.30.1 scanned all 7 commits before the initial push and found no leaks.
 
 ## Phase A — Frontend
 - [x] A1–A7 Web/shared Expo UI, navigation, themes, auth/onboarding, discovery, booking, host, bookings/profile/payments/reviews, accessibility and empty/loading/error states are implemented.
 - [x] A8 Lighthouse >=90 evidence. On the optimized static production preview, Lighthouse scores are mobile 91/93/100/100 and desktop 100/93/100/100 (Performance/Accessibility/Best Practices/SEO). TypeScript, ESLint, 11 unit tests, route smoke, and static Web export pass. Native device performance still needs a physical/device build review.
 - [ ] A9 Playwright e2e and visual regression. BLOCKED after 1 retry: the local 8093 run failed 2/4 desktop cases (tab navigation did not change route; Account and Bookings stayed loading), and remaining tests were interrupted. Direct `/bookings` capture still shows Expo dev-server `unknown module "59"`. The isolated retry commit `0991b44` warms routes and scopes tab clicks, but neither desktop nor mobile assertions ran: the 8094 warm-up timed out. Static-export fallback stopped before export with Expo Router `PluginError: Unexpected token 'typeof'` under Node v24.13.0. No passing desktop/mobile evidence; do not mark done.
-- [ ] `docs/UI_DEMO.md`, walkthrough screenshots in `docs/screens/`, and mocked-flow inventory.
+- [x] `docs/UI_DEMO.md` run command, route walkthrough, mocked-flow inventory, and Explore desktop/mobile screenshots are present. Full-route visual regression remains part of blocked A9.
 - [ ] Native Android/iOS review; Android SDK/adb and EAS credentials are unavailable; iOS requires macOS/Xcode.
 
 ## Phase B — Backend
