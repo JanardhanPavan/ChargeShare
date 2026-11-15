@@ -9,12 +9,12 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 ## Step 1 — GitHub foundation
 - [x] Git repository, README, ignore rules, license, and initial project history exist.
 - [x] Commit after each completed logical unit.
-- [ ] Create `ChargeShare` GitHub repository, set remote, and push. GitHub web sign-in is still required for repository creation; the connected GitHub MCP has no create-repository operation.
+- [x] `https://github.com/JanardhanPavan/ChargeShare` exists (public), `origin` is configured, GitHub CLI is authenticated, and commits through `3abf9be` are pushed. Gitleaks 8.30.1 scanned all 7 commits before the initial push and found no leaks.
 
 ## Phase A — Frontend
 - [x] A1–A7 Web/shared Expo UI, navigation, themes, auth/onboarding, discovery, booking, host, bookings/profile/payments/reviews, accessibility and empty/loading/error states are implemented.
 - [ ] A8 Lighthouse >=90 evidence. BLOCKED after 1 retry: mobile scores Performance 61, Accessibility 95, Best Practices 100, SEO 80; desktop 79/95/100/80. Native device layout and interaction acceptance also remain.
-- [ ] A9 Playwright e2e and visual regression. BLOCKED after 1 retry: the local 8093 run failed 2/4 desktop cases (tab navigation did not change route; Account and Bookings stayed loading), and remaining tests were interrupted. An isolated warm-cache reproduction on 8094 rendered signed-out screens and OTP form; no source fix was indicated. Rerun after server readiness is deterministic.
+- [ ] A9 Playwright e2e and visual regression. BLOCKED after 1 retry: the local 8093 run failed 2/4 desktop cases (tab navigation did not change route; Account and Bookings stayed loading), and remaining tests were interrupted. Direct `/bookings` capture still shows Expo dev-server `unknown module "59"`. An isolated warm-cache reproduction on 8094 rendered signed-out screens and OTP form; no source fix was indicated. Rerun after server readiness is deterministic.
 - [ ] `docs/UI_DEMO.md`, walkthrough screenshots in `docs/screens/`, and mocked-flow inventory.
 - [ ] Native Android/iOS review; Android SDK/adb and EAS credentials are unavailable; iOS requires macOS/Xcode.
 
@@ -44,7 +44,7 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 - Docker image build and local smoke check passed (non-root user, health UP, allowed CORS preflight accepted, production mock/OTP flows unavailable).
 - GitHub Actions workflow defines backend, PostgreSQL, container build, and mobile/Web jobs; YAML was validated locally, remote run awaits repository publishing.
 - Playwright package and Chromium installed. `npm audit` currently reports 11 vulnerabilities (10 moderate, 1 high); investigate in security phase.
-- Codex MCP config now includes `github`, `playwright`, `context7`, and `filesystem` (filesystem scope: ChargeShare only). `GITHUB_PAT_TOKEN` is not set; `gh auth status` still reports no login after the first device flow.
+- Codex MCP config now includes `github`, `playwright`, `context7`, and `filesystem` (filesystem scope: ChargeShare only). GitHub MCP expects `GITHUB_PAT_TOKEN`; Git CLI auth works through the GitHub CLI keyring.
 
 ## Production blockers
 - BLOCKED (needs owner): GitHub sign-in/repository creation and push; native Android/iOS build identity/device acceptance; production OTP, maps, payments/payouts and push credentials/onboarding; hosting/domain/TLS; physical charger evidence/operations; legal/privacy/insurance review; OCPP hardware; independent penetration test and scale target.

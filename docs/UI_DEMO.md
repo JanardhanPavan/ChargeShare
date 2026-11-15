@@ -26,7 +26,7 @@ An owner can submit a physical charger description and availability for review. 
 
 ### Bookings, support, and staff review
 
-Bookings explain the request, owner approval, and payment-confirmation stages. A local booking/payment flow cannot be demonstrated safely until a physical charger listing is verified and available. Support tickets use the API; staff review requires an authorized staff account and is not available to the synthetic driver.
+The intended flows explain request, owner approval, and payment-confirmation stages. A local booking/payment flow cannot be demonstrated safely until a physical charger listing is verified and available. Support tickets use the API; staff review requires an authorized staff account and is not available to the synthetic driver. At the time of this capture, direct navigation to `/bookings` on the main Expo dev server at port 8093 returns `unknown module "59"`; the Playwright run remains blocked while this warm-cache/server issue is resolved.
 
 ## What is simulated or unavailable
 

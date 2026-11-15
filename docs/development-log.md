@@ -303,3 +303,4 @@
 - Lighthouse 13.6.0 on the local discovery screen: mobile 61/95/100/80 and desktop 79/95/100/80 (Performance/Accessibility/Best Practices/SEO). These miss the >=90 performance and SEO gates; A8 remains blocked after its one retry.
 - Mobile lint (including e2e files), TypeScript, 11 unit tests, and Expo Web export passed after adding the Playwright setup.
 - Registered GitHub, Playwright, Context7, and workspace-scoped Filesystem MCP servers in Codex. GitHub CLI 2.104.0 is installed; the first device auth flow did not persist (`gh auth status` reports no login).
+- GitHub device auth completed on the second flow. The existing public `JanardhanPavan/ChargeShare` repo had no branches; `origin/master` was created and commits through `3abf9be` pushed after a seven-commit Gitleaks history scan found no leaks. The main Expo server still returns `unknown module "59"` on `/bookings`; a clean isolated server on 8094 rendered the OTP and signed-out route screens.
