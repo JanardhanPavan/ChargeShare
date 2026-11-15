@@ -1,0 +1,183 @@
+package in.chargeshare.api;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class ChargeshareApiApplicationTests {
+	@Autowired
+	private MockMvc mockMvc;
+
+	@Test
+	void healthEndpointIsPublicAndVersioned() throws Exception {
+		mockMvc.perform(get("/api/v1/health"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("UP"))
+				.andExpect(jsonPath("$.application").value("ChargeShare"));
+	}
+
+	@Test
+	void localExpoWebOriginCanCallApi() throws Exception {
+		mockMvc.perform(options("/api/v1/auth/otp/challenges")
+				.header("Origin", "http://localhost:8081")
+				.header("Access-Control-Request-Method", "POST")
+				.header("Access-Control-Request-Headers", "authorization,content-type"))
+				.andExpect(status().isOk())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+					.string("Access-Control-Allow-Origin", "http://localhost:8081"));
+		mockMvc.perform(options("/api/v1/auth/otp/challenges")
+				.header("Origin", "https://untrusted.example")
+				.header("Access-Control-Request-Method", "POST"))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void publicCatalogueSearchReturnsPaginatedResults() throws Exception {
+		mockMvc.perform(get("/api/v1/catalogue/vehicle-manufacturers").param("search", "test"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.total").value(1))
+				.andExpect(jsonPath("$.items[0].slug").value("test-motor-works"))
+				.andExpect(jsonPath("$.hasMore").value(false));
+	}
+
+	@Test
+	void compatibilityWithoutRuleReturnsUnknownAndNotBookable() throws Exception {
+		mockMvc.perform(get("/api/v1/compatibility")
+				.param("vehicleModelYearId", "00000000-0000-0000-0000-000000000101")
+				.param("chargerModelId", "00000000-0000-0000-0000-000000000201"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.outcome").value("UNKNOWN"))
+				.andExpect(jsonPath("$.bookable").value(false))
+				.andExpect(jsonPath("$.reason").value("NO_COMPATIBILITY_RULE"));
+	}
+
+	@Test
+	void verifiedMockProviderCallbackCanBePostedWithoutAUserSession() throws Exception {
+		mockMvc.perform(post("/api/v1/payments/webhooks/mock")
+				.contentType(MediaType.APPLICATION_JSON)
+				.header("X-Payment-Signature", "0".repeat(64))
+				.content("""
+						{"eventId":"evt-unauthorized","paymentAttemptId":"00000000-0000-0000-0000-000000000901",
+						 "providerPaymentReference":"mock_test","amountPaise":5000,"currency":"INR","outcome":"CAPTURED"}
+						"""))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void developmentOtpCreatesSessionProfileAndPrivateGarage() throws Exception {
+		mockMvc.perform(get("/api/v1/me")).andExpect(status().isUnauthorized());
+		String phone = "+919876500001";
+		MvcResult challengeResult = mockMvc.perform(post("/api/v1/auth/otp/challenges")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"phoneE164\":\"" + phone + "\"}"))
+				.andExpect(status().isOk()).andReturn();
+		String challengeJson = challengeResult.getResponse().getContentAsString();
+		String challengeId = jsonString(challengeJson, "challengeId");
+		String code = jsonString(challengeJson, "developmentCode");
+		String wrongCode = "000000".equals(code) ? "000001" : "000000";
+
+		mockMvc.perform(post("/api/v1/auth/otp/sessions")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"challengeId\":\"" + challengeId + "\",\"code\":\"" + wrongCode + "\"}"))
+				.andExpect(status().isUnauthorized());
+		MvcResult sessionResult = mockMvc.perform(post("/api/v1/auth/otp/sessions")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"challengeId\":\"" + challengeId + "\",\"code\":\"" + code + "\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.tokenType").value("Bearer"))
+				.andExpect(jsonPath("$.profile.phoneE164").value(phone)).andReturn();
+		String token = jsonString(sessionResult.getResponse().getContentAsString(), "accessToken");
+		assertTrue(sessionResult.getResponse().getContentAsString().contains("\"phoneVerifiedAt\":null"));
+		String authorization = "Bearer " + token;
+		mockMvc.perform(post("/api/v1/auth/otp/sessions")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"challengeId\":\"" + challengeId + "\",\"code\":\"" + code + "\"}"))
+				.andExpect(status().isUnauthorized());
+
+		mockMvc.perform(get("/api/v1/me").header("Authorization", authorization))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.phoneE164").value(phone))
+				.andExpect(jsonPath("$.roles[0]").value("DRIVER"));
+		mockMvc.perform(put("/api/v1/me").header("Authorization", authorization)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"displayName\":\"A ChargeShare Driver\"}"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.displayName").value("A ChargeShare Driver"));
+		mockMvc.perform(post("/api/v1/me/vehicles").header("Authorization", authorization)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"vehicleModelYearId\":\"00000000-0000-0000-0000-000000000101\",\"label\":\"Daily EV\"}"))
+				.andExpect(status().isCreated()).andExpect(jsonPath("$.model").value("Test EV"))
+				.andExpect(jsonPath("$.variant").value("Long Range"));
+		mockMvc.perform(get("/api/v1/me/vehicles").header("Authorization", authorization))
+				.andExpect(status().isOk()).andExpect(jsonPath("$[0].label").value("Daily EV"));
+		mockMvc.perform(post("/api/v1/me/listings").header("Authorization", authorization)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"title":"Home charger","manualChargerDescription":"Wall mounted unit, label unreadable",
+						 "latitude":17.385,"longitude":78.4867,"privateAddress":"Exact private address",
+						 "pricePerHourPaise":5000,"physicalChargerConfirmed":true,
+						 "safetyRequirementsAcknowledged":true}
+						"""))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.verificationStatus").value("PENDING_REVIEW"))
+				.andExpect(jsonPath("$.listingStatus").value("PAUSED"))
+				.andExpect(jsonPath("$.approximateLatitude").value(17.39))
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.privateAddress").doesNotExist());
+		mockMvc.perform(get("/api/v1/me/listings").header("Authorization", authorization))
+				.andExpect(status().isOk()).andExpect(jsonPath("$[0].title").value("Home charger"));
+		mockMvc.perform(post("/api/v1/me/listings").header("Authorization", authorization)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"title":"Unsafe submission","manualChargerDescription":"Unknown unit",
+						 "latitude":17.385,"longitude":78.4867,"privateAddress":"Private",
+						 "pricePerHourPaise":5000,"physicalChargerConfirmed":false,
+						 "safetyRequirementsAcknowledged":true}
+						"""))
+				.andExpect(status().isBadRequest());
+		mockMvc.perform(post("/api/v1/me/sessions/revoke-current").header("Authorization", authorization))
+				.andExpect(status().isNoContent());
+		mockMvc.perform(get("/api/v1/me").header("Authorization", authorization)).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void otpChallengeLocksAfterFiveIncorrectAttempts() throws Exception {
+		MvcResult start = mockMvc.perform(post("/api/v1/auth/otp/challenges")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"phoneE164\":\"+919876500003\"}"))
+				.andExpect(status().isOk()).andReturn();
+		String json = start.getResponse().getContentAsString();
+		String challengeId = jsonString(json, "challengeId");
+		String code = jsonString(json, "developmentCode");
+		String wrongCode = "000000".equals(code) ? "000001" : "000000";
+		for (int attempt = 0; attempt < 5; attempt++) {
+			mockMvc.perform(post("/api/v1/auth/otp/sessions")
+					.contentType(MediaType.APPLICATION_JSON)
+					.content("{\"challengeId\":\"" + challengeId + "\",\"code\":\"" + wrongCode + "\"}"))
+					.andExpect(status().isUnauthorized());
+		}
+		mockMvc.perform(post("/api/v1/auth/otp/sessions")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"challengeId\":\"" + challengeId + "\",\"code\":\"" + code + "\"}"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	private static String jsonString(String json, String key) {
+		var matcher = java.util.regex.Pattern.compile("\\\"" + key + "\\\"\\s*:\\s*\\\"([^\\\"]+)\\\"").matcher(json);
+		if (!matcher.find()) throw new AssertionError("Missing JSON string property: " + key);
+		return matcher.group(1);
+	}
+}

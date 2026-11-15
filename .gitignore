@@ -1,0 +1,36 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pem
+# Java
+**/target/
+*.class
+.maven-cache/
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+npm-debug.log*
+# Mobile
+android/.gradle/
+android/app/build/
+ios/Pods/
+ios/build/
+*.xcuserstate
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.iml
+# Local data
+data/
+coverage/
+.run/
+*.log
+

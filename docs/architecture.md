@@ -1,0 +1,51 @@
+# Architecture
+
+## Shape
+Start with a modular monolith. Backend owns identity, authorization, compatibility, listing visibility, availability, booking, prices, payment state, and audit. Clients cannot assert compatibility, ownership, role, or settlement. Provider interfaces isolate OTP/SMS, mapping, payments/payouts, and push. Use timeouts and bounded retries; persist recovery state. Add a queue only for a demonstrated workload.
+
+```mermaid
+flowchart LR
+ M[React Native app] -->|HTTPS /api/v1| A[Spring Boot API]
+ W[Restricted admin app] -->|HTTPS /api/v1| A
+ A --> P[(PostgreSQL + PostGIS)]
+ A -. cache and rate limits .-> R[(Redis)]
+ A --> X[Provider adapters]
+ X --> OTP[OTP / SMS]
+ X --> MAP[Maps / routing]
+ X --> PAY[Payment / payout]
+ X --> PUSH[Push notifications]
+```
+
+## Boundaries
+- `apps/mobile`: Expo React Native, TypeScript, navigation, design system, feature modules, secure session storage, API client.
+- `apps/admin`: staff console with narrow permissions and audited actions.
+- `services/backend`: Java/Spring Boot modules for identity, catalogue, compatibility, listings, discovery, booking, payments, notifications, support, admin, audit.
+- `infrastructure`: local Compose and later deployment configuration.
+- `docs`: contracts, decisions and runbooks.
+
+## Data and consistency
+PostgreSQL is authoritative; PostGIS indexes coordinates. Redis is optional acceleration, never booking/payment truth. Use UTC, decimal-safe currency amounts, UUIDs, migrations, constraints, explicit transitions and audit history. Prevent active booking overlap with a PostgreSQL range exclusion constraint or equivalent transactional locking; application-only checks are insufficient. Payment initiation is not confirmation: validate signed callbacks, deduplicate and reconcile delayed events. External side effects need a recovery/outbox strategy.
+
+## Compatibility and discovery
+Evaluate selected vehicle variant/model-year against actual charger model/revision and verification. Outcomes are compatible, incompatible, or unknown; only verified compatible results are bookable. Version rules and flag affected listings after safety-relevant catalogue changes. Nearby search uses spatial indexes, radius filters, pagination, freshness and privacy-safe location. Label straight-line and routed distance separately.
+
+## API outline
+Versioned REST base `/api/v1`, stable errors, pagination and OpenAPI.
+Implemented public catalogue reads are paginated at `/catalogue/vehicle-manufacturers`, `/catalogue/vehicle-models`, `/catalogue/vehicle-variants`, `/catalogue/vehicle-model-years`, `/catalogue/charger-manufacturers`, `/catalogue/charger-models`, `/catalogue/connectors`, and `/catalogue/charging-standards`; vehicle-year and charger-model specification resources are also available. `/compatibility?vehicleModelYearId=…&chargerModelId=…` returns an evidence-backed decision. Unknown, unverified, or conflicting evidence is never bookable. These reads currently have no authoritative catalogue seed data.
+
+Development authentication (only when the `dev` or `test` profile and `chargeshare.auth.development-otp-enabled=true` are active) uses `POST /auth/otp/challenges` and `POST /auth/otp/sessions`; the response exposes a development-only code. A bearer session then authorizes `GET/PUT /me`, `GET/POST /me/vehicles`, `DELETE /me/vehicles/{id}`, and `POST /me/sessions/revoke-current`. Production OTP delivery and identity verification are not implemented.
+| Area | Resources |
+|---|---|
+| Identity | `/auth/otp/challenges`, `/auth/otp/sessions` (development only), `/me`, `/me/sessions/revoke-current` |
+| Catalogue/garage | `/catalogue/*`, `/compatibility`, `/me/vehicles` |
+| Listing/search | `/listings`, `/listings/{id}/availability`, `/chargers/nearby`, `/stations/nearby` |
+| Booking/session | `/bookings`, `/bookings/{id}`, `/bookings/{id}/session` |
+| Payments | `/bookings/{id}/payment`, `/payments/webhooks/{provider}`, `/payments/{id}/refunds` |
+| Marketplace/support | `/owner/earnings`, `/owner/payout-status`, `/support/tickets`, `/disputes` |
+| Admin | `/admin/catalogue`, `/admin/verifications`, `/admin/audit-events` |
+
+Every protected action resolves identity/roles/ownership server-side. Do not expose persistence entities directly.
+
+## Operations and decisions
+Local PostGIS/Redis use Compose. Production needs managed database, TLS, secrets, backups, monitoring, logs, alerts and restore drills. Vendor and performance targets are undecided; define SLOs before load testing. A modular monolith limits pilot complexity; PostgreSQL protects booking correctness; provenance supports safe compatibility; provider adapters avoid assumptions; list fallback survives missing map access.
+

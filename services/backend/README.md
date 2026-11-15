@@ -1,0 +1,42 @@
+# ChargeShare API
+
+Java 21 / Spring Boot 4.1.2 REST API. Run from this directory:
+
+```powershell
+./mvnw.cmd test
+./mvnw.cmd spring-boot:run
+```
+
+The API uses environment-based PostgreSQL settings. Local defaults match the repository Compose file. Public routes include `GET /api/v1/health`, catalogue reads, compatibility assessment, and time/radius-filtered nearby charger search at `GET /api/v1/discovery/chargers`. Discovery returns coarse coordinates, schedule availability, compatibility evidence, aggregate driver ratings, and owner-review request eligibility for verified matches. `/api/v1/me/**` requires a valid bearer session. Drivers can create and manage requests under `/api/v1/me/bookings`; owners can review requests under `/api/v1/me/owner-bookings`. Completed bookings support two-party arrival/start/completion confirmations and a one-time driver review. Support cases are available at `/api/v1/me/support-tickets`; the opener can read/reply to their cases, while `/api/v1/admin/support-tickets/**` is limited to server-loaded `SUPPORT` or `ADMIN` roles and records status changes in an append-only event log. The development payment simulator is available only in `dev` or `test` profiles when `chargeshare.payments.mock.enabled=true`. It accepts HMAC-signed callback events, marks a booking confirmed after a valid simulated capture, and never moves real money. The simulator is excluded from the `production` profile. `POST /api/v1/payments/webhooks/mock` is public by design and rejects requests without a valid `X-Payment-Signature`. Listing review routes under `/api/v1/admin/**` require the server-loaded `ADMIN` role. Development OTP endpoints are available only with the `dev` or `test` Spring profile and `chargeshare.auth.development-otp-enabled=true`; they return the test code in the response. This is not SMS delivery or identity verification and must never be enabled in a deployed environment.
+
+For local development, start Postgres/PostGIS with `docker compose up -d postgres` from the repository root, then run the API from this directory with `$env:SPRING_PROFILES_ACTIVE='dev'; $env:CHARGESHARE_DEVELOPMENT_OTP_ENABLED='true'; .\mvnw.cmd spring-boot:run`. Flyway applies catalogue, identity, booking, payment, review, and support migrations on startup. Browser clients are limited by `CHARGESHARE_CORS_ALLOWED_ORIGINS` (comma-separated exact origins); native clients do not use CORS. Sign in through `POST /api/v1/auth/otp/challenges`, verify the returned development code at `POST /api/v1/auth/otp/sessions`, and use the returned bearer token for `/api/v1/me` and `/api/v1/me/vehicles`. After owner approval, the driver can use the booking screen's clearly labelled mock checkout to exercise the signed callback and confirmed-booking flow; the simulation does not charge money.
+
+Maven is not installed globally; the Maven Wrapper downloads the declared Maven distribution when first used. The test profile uses in-memory H2 with migrations disabled; it exercises the HTTP/session/garage flow but is not a substitute for applying PostgreSQL/PostGIS migrations.
+
+## PostgreSQL booking integration checks
+
+The default test suite skips `PostgresBookingIntegrationTests`. These checks use PostgreSQL itself for booking locking and lifecycle behavior. Create a disposable database and a dedicated login once; never point them at the live demo database. The separate port avoids conflicts with a locally installed PostgreSQL server. From the repository root:
+
+```powershell
+Set-Location D:\ChargeShare
+$env:POSTGRES_PORT='15432'
+docker compose up -d postgres
+docker compose exec postgres psql -U chargeshare_dev -d postgres -c "CREATE ROLE chargeshare_test_runner LOGIN PASSWORD 'chargeshare_test_runner_local_2026';"
+docker compose exec postgres psql -U chargeshare_dev -d postgres -c "CREATE DATABASE chargeshare_test OWNER chargeshare_test_runner;"
+docker compose exec postgres psql -U chargeshare_dev -d chargeshare_test -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+```
+
+Then run the opt-in checks from `services/backend`. Flyway applies all migrations to the test database, and each test removes its fixture rows afterward:
+
+```powershell
+Set-Location D:\ChargeShare\services\backend
+$env:CHARGESHARE_POSTGRES_TEST_URL='jdbc:postgresql://127.0.0.1:15432/chargeshare_test'
+$env:CHARGESHARE_POSTGRES_TEST_USERNAME='chargeshare_test_runner'
+$env:CHARGESHARE_POSTGRES_TEST_PASSWORD='chargeshare_test_runner_local_2026'
+.\mvnw.cmd '-Dchargeshare.postgres.integration=true' '-Dtest=PostgresBookingIntegrationTests' test
+```
+
+The five checks cover overlapping concurrent requests, idempotent replay, owner acceptance, expiry and rebooking, signed payment callback idempotency, two-party session completion, and one-time reviews. They do not cover real provider settlement, refunds, or disputes.
+# Account deletion
+
+`DELETE /api/v1/me/account` requires an authenticated user session. It returns `204` after revoking sessions and redacting profile and listing data. It returns `409` while active bookings, payment reconciliation, or disputes remain; staff accounts must use the future staff offboarding workflow. Historical booking/payment/audit records are retained against a phone-free tombstone account as described in `docs/security-privacy.md`.
