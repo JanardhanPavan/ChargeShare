@@ -20,13 +20,29 @@ The responsive landing screen explains the owner approval and payment sequence, 
 
 Sign in with the synthetic demo number documented in [live-demo.md](live-demo.md). The local development OTP is displayed in the UI and is not sent by SMS or proof of real-world identity. A driver can add the sourced Comet EV Executive from the local catalogue and review profile details.
 
+![Driver garage after adding the sourced vehicle on desktop](screens/driver-garage-desktop.png)
+
+![Driver garage after adding the sourced vehicle on mobile](screens/driver-garage-mobile.png)
+
+The desktop and mobile Playwright journey signs in, updates a profile through the API, adds the 2024 Comet EV Executive, and searches the local catalogue. The current database has no verified, scheduled physical charger, so the expected discovery state is empty rather than a fabricated booking.
+
+![Driver availability search with no verified scheduled chargers on desktop](screens/driver-discovery-empty-desktop.png)
+
+![Driver availability search with no verified scheduled chargers on mobile](screens/driver-discovery-empty-mobile.png)
+
 ### Host
 
 An owner can submit a physical charger description and availability for review. New submissions remain paused pending staff review; catalogue compatibility alone does not prove ownership, installation quality, property permission, or electrical safety.
 
+The host E2E journey opens the owner portal and checks listing validation. It fills clearly synthetic test data but deliberately leaves physical-charger and safety confirmations unchecked; the UI shows its validation message and sends no listing request. No fake charger is created.
+
+![Host listing form validation and empty dashboard on desktop](screens/host-listing-validation-desktop.png)
+
+![Host listing form validation and empty dashboard on mobile](screens/host-listing-validation-mobile.png)
+
 ### Bookings, support, and staff review
 
-The intended flows explain request, owner approval, and payment-confirmation stages. A local booking/payment flow cannot be demonstrated safely until a physical charger listing is verified and available. Support tickets use the API; staff review requires an authorized staff account and is not available to the synthetic driver. At the time of this capture, direct navigation to `/bookings` on the main Expo dev server at port 8093 returns `unknown module "59"`; the Playwright run remains blocked while this warm-cache/server issue is resolved.
+The Playwright suite verifies the signed-out booking empty state and host booking-request empty state on desktop and mobile. It does not fabricate a physical listing or payment. A bookable request, owner decision, charging session, and review require a real physical charger listing to be verified and scheduled. Support tickets use the API; staff review requires an authorized staff account and is not available to the synthetic driver.
 
 ## What is simulated or unavailable
 
@@ -38,4 +54,4 @@ The intended flows explain request, owner approval, and payment-confirmation sta
 
 ## Current frontend evidence
 
-Playwright Test is configured for desktop and mobile Chromium. The complete route/auth suite remains blocked before assertions during local route warm-up; see [PROGRESS.md](../PROGRESS.md). Lighthouse 13.6.0 on the optimized static production preview scores 91/93/100/100 on mobile and 100/93/100/100 on desktop (Performance/Accessibility/Best Practices/SEO). These scores meet the 90-point target. The current screenshots cover the Explore screen on desktop and a 390-by-844 mobile viewport.
+Playwright Test is configured for desktop Chromium at 1440 × 900 and mobile Chromium at 390 × 844. All 6 desktop/mobile tests pass, including 8 visual snapshots for Explore, Bookings, Host, and Account; the driver profile/garage/search journey; and host listing validation. Browser page-error and console warning/error checks pass; signed-out route screenshots also assert no horizontal overflow. Lighthouse 13.6.0 on the optimized static production preview scores 91/93/100/100 on mobile and 100/93/100/100 on desktop (Performance/Accessibility/Best Practices/SEO). All journey screenshots are saved under [`docs/screens/`](screens/); bookable listing and payment flows needing a verified physical charger remain unavailable.

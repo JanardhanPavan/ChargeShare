@@ -1,0 +1,32 @@
+import type { FullConfig } from '@playwright/test';
+
+/** Compile the Expo Router entry points before browser assertions start. */
+export default async function globalSetup(config: FullConfig) {
+  const baseURL = config.projects[0]?.use.baseURL ?? 'http://localhost:8093';
+  if (typeof baseURL !== 'string') throw new Error(`Expected a web base URL, received ${String(baseURL)}`);
+
+  for (const route of ['/', '/bookings', '/owner', '/account']) {
+    const url = new URL(route, baseURL).toString();
+    const deadline = Date.now() + 120_000;
+    let lastError = 'The server did not return a response.';
+
+    while (Date.now() < deadline) {
+      try {
+        const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+        if (response.ok) {
+          await response.arrayBuffer();
+          break;
+        }
+        lastError = `HTTP ${response.status} ${response.statusText}`;
+      } catch (error) {
+        lastError = error instanceof Error ? error.message : String(error);
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+
+    if (Date.now() >= deadline) {
+      throw new Error(`Expo web route ${route} did not finish warming at ${url}: ${lastError}`);
+    }
+  }
+}

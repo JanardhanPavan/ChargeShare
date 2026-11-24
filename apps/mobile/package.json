@@ -30,6 +30,8 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.6",
     "@types/react": "~19.3.0",
     "eslint": "^9.39.5",
     "eslint-config-expo": "~58.0.4",
@@ -42,8 +44,9 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "generate:brand-assets": "java ./scripts/GenerateBrandAssets.java",
-    "lint": "eslint src --max-warnings=0",
-    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/mapProjection.test.mjs test/localDateTime.test.mjs test/apiBaseUrl.test.mjs"
+    "lint": "eslint src e2e playwright.config.ts --max-warnings=0",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test test/mapProjection.test.mjs test/localDateTime.test.mjs test/apiBaseUrl.test.mjs",
+    "test:e2e": "playwright test"
   },
   "private": true
 }

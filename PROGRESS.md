@@ -9,12 +9,12 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 ## Step 1 — GitHub foundation
 - [x] Git repository, README, ignore rules, license, and initial project history exist.
 - [x] Commit after each completed logical unit.
-- [x] `https://github.com/JanardhanPavan/ChargeShare` exists (public), `origin` is configured, GitHub CLI is authenticated, and commits through `c6250f8` are pushed. Gitleaks 8.30.1 scanned all 7 commits before the initial push and found no leaks.
+- [x] `https://github.com/JanardhanPavan/ChargeShare` exists (public), `origin` is configured, GitHub CLI is authenticated, and the established project history is pushed. Gitleaks 8.30.1 scanned all 7 commits before the initial push and found no leaks.
 
 ## Phase A — Frontend
 - [x] A1–A7 Web/shared Expo UI, navigation, themes, auth/onboarding, discovery, booking, host, bookings/profile/payments/reviews, accessibility and empty/loading/error states are implemented.
 - [x] A8 Lighthouse >=90 evidence. On the optimized static production preview, Lighthouse scores are mobile 91/93/100/100 and desktop 100/93/100/100 (Performance/Accessibility/Best Practices/SEO). TypeScript, ESLint, 11 unit tests, route smoke, and static Web export pass. Native device performance still needs a physical/device build review.
-- [ ] A9 Playwright e2e and visual regression. BLOCKED after 1 retry: the local 8093 run failed 2/4 desktop cases (tab navigation did not change route; Account and Bookings stayed loading), and remaining tests were interrupted. Direct `/bookings` capture still shows Expo dev-server `unknown module "59"`. The isolated retry commit `0991b44` warms routes and scopes tab clicks, but neither desktop nor mobile assertions ran: the 8094 warm-up timed out. Static-export fallback stopped before export with Expo Router `PluginError: Unexpected token 'typeof'` under Node v24.13.0. No passing desktop/mobile evidence; do not mark done.
+- [x] A9 Playwright E2E, visual regression, and demo evidence. Six tests pass at 1440 × 900 desktop and 390 × 844 mobile: signed-out route navigation; driver OTP/profile update, catalogue vehicle registration, and empty discovery search; host listing validation that refuses to claim an unverified physical charger. Eight visual snapshots cover Explore, Bookings, Host, and Account at both viewport sizes. Page-error/console checks pass; signed-out screenshots assert no horizontal overflow. Production Expo static export succeeds. Bookable host/driver interactions remain unavailable until a physical charger is verified and scheduled; no fake listing was created.
 - [x] `docs/UI_DEMO.md` run command, route walkthrough, mocked-flow inventory, and Explore desktop/mobile screenshots are present. Full-route visual regression remains part of blocked A9.
 - [ ] Native Android/iOS review; Android SDK/adb and EAS credentials are unavailable; iOS requires macOS/Xcode.
 
@@ -40,7 +40,7 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 ## Current verification snapshot
 - Backend regular suite: 53 tests, 0 failures/errors, 6 opt-in PostgreSQL tests skipped. Production-profile real HTTP checks passed with local networking enabled.
 - PostgreSQL lifecycle suite separately passed all 6 integration tests.
-- Mobile lint (including e2e files), TypeScript, 11 unit tests, and static Expo Web export pass. Lighthouse is now at or above 90 in all categories on mobile and desktop production previews. Full Playwright route/auth e2e remains blocked as recorded under A9.
+- Mobile lint (including e2e files), TypeScript, 11 unit tests, static Expo Web export, six desktop/mobile E2E tests at 1440 × 900 and 390 × 844, and eight visual-regression snapshots pass. Lighthouse is at or above 90 in all categories on mobile and desktop production previews. Local real API tests use synthetic accounts only; no physical charger listing was submitted.
 - Docker image build and local smoke check passed (non-root user, health UP, allowed CORS preflight accepted, production mock/OTP flows unavailable).
 - GitHub Actions workflow defines backend, PostgreSQL, container build, and mobile/Web jobs; YAML was validated locally, remote run awaits repository publishing.
 - Playwright package and Chromium installed. `npm audit` currently reports 11 vulnerabilities (10 moderate, 1 high); investigate in security phase.

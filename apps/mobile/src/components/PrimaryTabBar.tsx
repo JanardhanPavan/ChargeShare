@@ -14,7 +14,7 @@ const TABS = [
 export default function PrimaryTabBar({ active }: { active: MainTab }) {
   const styles = useThemeStyles(baseStyles);
   return (
-    <View style={styles.bar}>
+    <View accessibilityRole="tablist" accessibilityLabel="Primary navigation" style={styles.bar}>
       {TABS.map((tab) => {
         const selected = tab.key === active;
         return (
