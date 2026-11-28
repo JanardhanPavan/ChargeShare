@@ -22,7 +22,7 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 - [x] B1 API, Docker Compose/PostGIS, migrations V1–V17 and seed foundations exist. Docker reports PostGIS healthy; the existing catalogue/spatial indexes and clean V1–V17 migration chain were verified.
 - [x] B2 JWT access sessions (15-minute HS256), one-use rotating refresh tokens (30-day absolute session lifetime), reuse-family revocation, profile/garage, role-based authorization and current/all-session revocation implemented. Development OTP stays profile-gated; Twilio Verify is optional but production delivery is unavailable until credentials are configured.
 - [x] B3 owners can create/edit/pause/activate listings; verified public details expose catalogue connectors, standards, specifications and future schedule only; staff review includes human-readable charger model names; owners can add/remove unused future availability. Nearby discovery uses PostGIS `ST_DWithin`, bounded offset pagination, validated sorting, price/model filters and duration eligibility before counting/paging. Mobile forms, result sorting/price filtering/load-more and detail types match the API. Physical charger evidence and a broader authoritative catalogue remain operational gaps.
-- [x] B4 booking/session/review lifecycle and PostgreSQL concurrency integration tests exist; refunds/disputes remain.
+- [x] B4 booking requests validate future availability, verified compatibility, price snapshots, idempotency and interval overlap; per-listing row locks serialize competing reservations, while booking row locks protect audited acceptance/rejection, unpaid cancellation, payment-backed confirmation, in-window session start, two-party completion and one-per-booking reviews. Post-payment cancellation/refund policy is unspecified in requirements and remains deferred.
 - [x] B5 mock HMAC payment callback exists; provider, fees, refunds, payout and settlement remain.
 - [ ] B6 OpenAPI, schema validation, rate limiting, structured logging and error-handling acceptance review.
 - [x] B7 mobile uses the backend for implemented development flows; verify mock isolation and coverage.
@@ -38,8 +38,8 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 - [ ] Fresh clone startup, full suites, Lighthouse, mobile/desktop e2e and final security rescan.
 
 ## Current verification snapshot
-- Backend regular suite: 59 tests, 0 failures/errors, 7 opt-in PostgreSQL tests skipped. Production-profile real HTTP checks passed with local networking enabled.
-- PostgreSQL lifecycle suite separately passed all 6 integration tests.
+- Backend regular suite: 60 tests, 0 failures/errors, 7 opt-in PostgreSQL tests skipped. Production-profile real HTTP checks passed with local networking enabled.
+- PostgreSQL lifecycle integration now contains 7 opt-in tests; the latest host run could not reach the Docker PostGIS endpoint because the published port resolved to a separate local PostgreSQL service. Unit/API checks pass; rerun the opt-in suite through Compose/CI networking.
 - Backend suite: 54 tests, 0 failures/errors, 6 opt-in PostgreSQL tests skipped. Mobile lint (including e2e files), TypeScript, 11 unit tests, static Expo Web export, eight desktop/mobile E2E tests at 1440 × 900 and 390 × 844, and eight visual-regression snapshots pass. Lighthouse is at or above 90 in all categories on mobile and desktop production previews. Manual vehicle API and booking guard are covered. Local real API tests use synthetic accounts only; no physical charger listing was submitted.
 - Docker image build and local smoke check passed (non-root user, health UP, allowed CORS preflight accepted, production mock/OTP flows unavailable).
 - GitHub Actions workflow defines backend, PostgreSQL, container build, and mobile/Web jobs; YAML was validated locally, remote run awaits repository publishing.

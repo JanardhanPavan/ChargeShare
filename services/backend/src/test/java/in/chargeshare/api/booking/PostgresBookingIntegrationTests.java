@@ -249,6 +249,9 @@ class PostgresBookingIntegrationTests {
 		transactions.execute(status -> payments.applyProviderEvent(event, paymentProvider.sign(event)));
 
 		UUID bookingId = created.booking().id();
+		Instant sessionStart = Instant.now().minusSeconds(60);
+		jdbc.update("UPDATE bookings SET start_at = ?, end_at = ? WHERE id = ?", java.sql.Timestamp.from(sessionStart),
+				java.sql.Timestamp.from(sessionStart.plusSeconds(3600)), bookingId);
 		assertEquals("CONFIRMED", transactions.execute(status -> bookings.confirmSession(driver(DRIVER_ONE_ID), bookingId,
 				new SessionConfirmationRequest("ARRIVE"))).status());
 		assertEquals("ARRIVED", transactions.execute(status -> bookings.confirmSession(owner(), bookingId,

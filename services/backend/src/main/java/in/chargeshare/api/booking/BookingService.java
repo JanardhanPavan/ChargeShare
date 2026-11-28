@@ -167,9 +167,10 @@ public class BookingService {
 
 	@Transactional
 	public BookingResponse confirmSession(ChargeSharePrincipal participant, UUID bookingId, SessionConfirmationRequest request) {
-		var found = jdbc.query("SELECT driver_user_id, owner_user_id, status, driver_arrived_at, owner_arrived_at, driver_completed_at, owner_completed_at " +
+		var found = jdbc.query("SELECT driver_user_id, owner_user_id, status, start_at, end_at, driver_arrived_at, owner_arrived_at, driver_completed_at, owner_completed_at " +
 				"FROM bookings WHERE id = ? FOR UPDATE", (rs, row) -> new SessionState(
 					rs.getObject("driver_user_id", UUID.class), rs.getObject("owner_user_id", UUID.class), rs.getString("status"),
+					rs.getTimestamp("start_at").toInstant(), rs.getTimestamp("end_at").toInstant(),
 					rs.getTimestamp("driver_arrived_at") != null, rs.getTimestamp("owner_arrived_at") != null,
 					rs.getTimestamp("driver_completed_at") != null, rs.getTimestamp("owner_completed_at") != null), bookingId);
 		if (found.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found");
@@ -198,6 +199,9 @@ public class BookingService {
 			if (List.of("IN_PROGRESS", "COMPLETED").contains(current.status())) return response(bookingId);
 			if (!"ARRIVED".equals(current.status()) || !current.driverArrived() || !current.ownerArrived()) {
 				throw new ResponseStatusException(HttpStatus.CONFLICT, "Both participants must confirm arrival before starting");
+			}
+			if (now.isBefore(current.startAt()) || !now.isBefore(current.endAt())) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT, "The charging session can only start during the reserved booking window");
 			}
 			transition(bookingId, "ARRIVED", "IN_PROGRESS", participant.userId(), isDriver ? "DRIVER" : "OWNER",
 					"Charging session started by participant confirmation", now, null);
@@ -380,7 +384,8 @@ public class BookingService {
 	private record Availability(UUID id, int minimum, int maximum, int step) {}
 	private record BookingState(UUID ownerId, String status, Instant expiresAt, Instant paymentDueAt, Instant startAt) {}
 	private record DriverBookingState(UUID driverId, String status, Instant expiresAt) {}
-	private record SessionState(UUID driverId, UUID ownerId, String status, boolean driverArrived, boolean ownerArrived,
+	private record SessionState(UUID driverId, UUID ownerId, String status, Instant startAt, Instant endAt,
+			boolean driverArrived, boolean ownerArrived,
 			boolean driverCompleted, boolean ownerCompleted) {}
 	private record ReviewBooking(UUID driverId, UUID listingId, String status) {}
 	private record Expired(UUID id, String status) {}

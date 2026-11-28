@@ -163,11 +163,26 @@ class BookingServiceTests {
 		assertEquals("CONFIRMED", waiting.status());
 		assertEquals("ARRIVED", transactions.execute(status -> service.confirmSession(owner, id, new BookingDtos.SessionConfirmationRequest("ARRIVE"))).status());
 		assertEquals("ARRIVED", transactions.execute(status -> service.confirmSession(driver, id, new BookingDtos.SessionConfirmationRequest("ARRIVE"))).status());
+		assertThrows(ResponseStatusException.class, () -> transactions.execute(status -> service.confirmSession(driver, id,
+				new BookingDtos.SessionConfirmationRequest("START"))));
+		Instant sessionStart = Instant.now().minusSeconds(60);
+		jdbc.update("UPDATE bookings SET start_at = ?, end_at = ? WHERE id = ?", sessionStart, sessionStart.plusSeconds(3600), id);
 		assertEquals("IN_PROGRESS", transactions.execute(status -> service.confirmSession(driver, id, new BookingDtos.SessionConfirmationRequest("START"))).status());
 		assertEquals("IN_PROGRESS", transactions.execute(status -> service.confirmSession(owner, id, new BookingDtos.SessionConfirmationRequest("COMPLETE"))).status());
 		assertEquals("COMPLETED", transactions.execute(status -> service.confirmSession(driver, id, new BookingDtos.SessionConfirmationRequest("COMPLETE"))).status());
 		assertEquals("COMPLETED", transactions.execute(status -> service.confirmSession(owner, id, new BookingDtos.SessionConfirmationRequest("COMPLETE"))).status());
 		assertEquals(6, jdbc.queryForObject("SELECT count(*) FROM booking_events", Integer.class));
+	}
+
+	@Test
+	void sessionCannotStartAfterTheReservedWindowEnds() {
+		var created = transactions.execute(status -> service.create(driver, "booking-session-0003", request(LISTING_ID, VEHICLE_ID, availableStart, 60)));
+		UUID id = created.booking().id();
+		jdbc.update("UPDATE bookings SET status = 'ARRIVED', driver_arrived_at = now(), owner_arrived_at = now(), start_at = ?, end_at = ? WHERE id = ?",
+			Instant.now().minusSeconds(3600), Instant.now().minusSeconds(1), id);
+		assertThrows(ResponseStatusException.class, () -> transactions.execute(status -> service.confirmSession(driver, id,
+				new BookingDtos.SessionConfirmationRequest("START"))));
+		assertEquals("ARRIVED", jdbc.queryForObject("SELECT status FROM bookings WHERE id = ?", String.class, id));
 	}
 
 	@Test
