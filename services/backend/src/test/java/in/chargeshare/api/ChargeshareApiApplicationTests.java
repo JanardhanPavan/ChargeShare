@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
+import com.jayway.jsonpath.JsonPath;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -41,10 +42,35 @@ class ChargeshareApiApplicationTests {
 
 	@Test
 	void openApiIsAvailableInTestProfileAndDocumentsBearerAuthentication() throws Exception {
-		mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+		MvcResult result = mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.info.title").value("ChargeShare API"))
 				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
-				.andExpect(jsonPath("$.paths['/api/v1/me'].get").exists());
+				.andExpect(jsonPath("$.paths['/api/v1/me'].get").exists())
+				.andReturn();
+		String contract = result.getResponse().getContentAsString();
+		String[][] mobileClientOperations = {
+				{"/api/v1/auth/otp/challenges", "post"}, {"/api/v1/auth/otp/sessions", "post"},
+				{"/api/v1/auth/refresh", "post"}, {"/api/v1/me", "get"}, {"/api/v1/me", "put"},
+				{"/api/v1/me/vehicles", "get"}, {"/api/v1/me/vehicles", "post"},
+				{"/api/v1/catalogue/vehicle-manufacturers", "get"},
+				{"/api/v1/catalogue/charger-manufacturers", "get"},
+				{"/api/v1/catalogue/charger-models", "get"}, {"/api/v1/compatibility", "get"},
+				{"/api/v1/discovery/chargers", "get"}, {"/api/v1/listings/{listingId}", "get"},
+				{"/api/v1/me/listings", "get"}, {"/api/v1/me/listings", "post"},
+				{"/api/v1/me/listings/{id}/availability", "get"}, {"/api/v1/me/listings/{id}/availability", "post"},
+				{"/api/v1/me/bookings", "get"}, {"/api/v1/me/bookings", "post"},
+				{"/api/v1/me/owner-bookings", "get"}, {"/api/v1/me/owner-bookings/{id}/decision", "put"},
+				{"/api/v1/me/bookings/{id}/session-confirmations", "post"},
+				{"/api/v1/me/bookings/{id}/review", "post"},
+				{"/api/v1/me/bookings/{bookingId}/payments", "post"},
+				{"/api/v1/me/payments/{paymentId}", "get"},
+				{"/api/v1/me/payments/{paymentId}/simulate-success", "post"}
+		};
+		for (String[] operation : mobileClientOperations) {
+			String expression = "$.paths['" + operation[0] + "']." + operation[1];
+			assertTrue(JsonPath.read(contract, expression) != null,
+					"OpenAPI contract is missing " + operation[1].toUpperCase() + " " + operation[0]);
+		}
 	}
 
 	@Test

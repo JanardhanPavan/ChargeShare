@@ -1,9 +1,9 @@
-import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, api, type AvailabilityWindow, type Booking, type ChargerListing, type ChargerModel, type Manufacturer } from '../services/api';
-import { readSessionToken } from '../services/session';
+import { readSessionToken, SESSION_CHANGE_EVENT } from '@/services/session';
 import PrimaryTabBar from '../components/PrimaryTabBar';
 import LocalDateTimeField from '../components/LocalDateTimeField';
 import { useThemeStyles } from '../preferences/Appearance';
@@ -91,6 +91,20 @@ export default function OwnerScreen() {
     });
     return () => { mounted = false; };
   }, [load]));
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    const syncSession = () => {
+      void readSessionToken().then((savedToken) => {
+        if (activeTokenRef.current === savedToken) return;
+        activeTokenRef.current = savedToken;
+        setToken(savedToken);
+        if (savedToken) void load(savedToken);
+      });
+    };
+    window.addEventListener(SESSION_CHANGE_EVENT, syncSession);
+    return () => window.removeEventListener(SESSION_CHANGE_EVENT, syncSession);
+  }, [load]);
 
   async function submit() {
     if (!token) {

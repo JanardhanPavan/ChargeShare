@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Metadata } from 'expo-router/server';
 import { ApiError, api, type ChargerListingDetails, type ChargerSearchResponse, type GarageVehicle } from '../services/api';
-import { readSessionToken } from '../services/session';
+import { readSessionToken } from '@/services/session';
 import PrimaryTabBar from '../components/PrimaryTabBar';
 import LocalDateTimeField from '../components/LocalDateTimeField';
 import { useThemeStyles } from '../preferences/Appearance';

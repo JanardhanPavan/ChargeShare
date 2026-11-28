@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, api, type SupportTicketDetail, type SupportTicketSummary } from '../services/api';
-import { readSessionToken } from '../services/session';
+import { readSessionToken } from '@/services/session';
 import { useThemeStyles } from '../preferences/Appearance';
 
 const GREEN = '#176b4d';

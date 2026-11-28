@@ -3,7 +3,7 @@ import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, Te
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ApiError, api, mockPaymentsEnabled, type Booking } from '../services/api';
-import { readSessionToken } from '../services/session';
+import { readSessionToken } from '@/services/session';
 import PrimaryTabBar from '../components/PrimaryTabBar';
 import { useThemeStyles } from '../preferences/Appearance';
 

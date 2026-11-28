@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { resolveDevelopmentMockPayments } from './apiModes';
 import { resolveApiBaseUrl } from './apiBaseUrl';
-import { clearSessionToken, readSessionCredentials, saveSessionCredentials, type SessionCredentials } from './session';
+import { clearSessionToken, readSessionCredentials, saveSessionCredentials, type SessionCredentials } from '@/services/session';
 
 export type Page<T> = {
   items: T[];
