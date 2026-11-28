@@ -54,6 +54,7 @@ The `dev` profile uses Tomcat NIO2 for Windows compatibility. In a third window,
 ```powershell
 cd D:\ChargeShare\apps\mobile
 $env:EXPO_PUBLIC_API_PORT='8182'
+$env:EXPO_PUBLIC_MOCK_PAYMENTS='true'
 npm run web -- --port 8093
 ```
 

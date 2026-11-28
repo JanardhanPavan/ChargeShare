@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ApiError, api, type Booking } from '../services/api';
+import { ApiError, api, mockPaymentsEnabled, type Booking } from '../services/api';
 import { readSessionToken } from '../services/session';
 import PrimaryTabBar from '../components/PrimaryTabBar';
 import { useThemeStyles } from '../preferences/Appearance';
@@ -62,14 +62,13 @@ export default function BookingsScreen() {
   }
 
   async function completeMockPayment(booking: Booking) {
-    if (!token) return;
+    if (!token || !mockPaymentsEnabled) return;
     setBusyId(booking.id);
     setMessage('');
     try {
       const attempt = await api.initiateMockPayment(token, booking.id, `mock-pay-${booking.id}`);
-      const result = attempt.status === 'CAPTURED'
-        ? attempt
-        : await api.simulateMockPaymentSuccess(token, attempt.id);
+      if (attempt.status !== 'CAPTURED') await api.simulateMockPaymentSuccess(token, attempt.id);
+      const result = await api.getPaymentStatus(token, attempt.id);
       if (activeTokenRef.current !== token) return;
       await refresh();
       if (activeTokenRef.current !== token) return;
@@ -175,12 +174,16 @@ export default function BookingsScreen() {
               <Text style={styles.directionsText}>Open directions</Text>
             </Pressable>
           </View>}
-          {item.status === 'AWAITING_PAYMENT' && <View style={styles.mockPanel}>
+          {item.status === 'AWAITING_PAYMENT' && mockPaymentsEnabled && <View style={styles.mockPanel}>
             <Text style={styles.mockTitle}>Development checkout</Text>
             <Text style={styles.body}>Simulation only. It will confirm this booking without moving real money.</Text>
             <Pressable accessibilityRole="button" disabled={busyId !== null} onPress={() => void completeMockPayment(item)} style={[styles.pay, busyId !== null && { opacity: 0.55 }]}>
               <Text style={styles.payText}>{busyId === item.id ? 'Simulating…' : 'Complete mock checkout · no charge'}</Text>
             </Pressable>
+          </View>}
+          {item.status === 'AWAITING_PAYMENT' && !mockPaymentsEnabled && <View style={styles.mockPanel}>
+            <Text style={styles.mockTitle}>Payment unavailable</Text>
+            <Text style={styles.body}>The owner accepted this request, but payment checkout is not configured for this build. The booking is not confirmed and no payment was taken.</Text>
           </View>}
           {item.status === 'CONFIRMED' && !item.driverArrived && <Pressable accessibilityRole="button" disabled={busyId !== null} onPress={() => void confirmSession(item, 'ARRIVE')} style={styles.sessionAction}><Text style={styles.sessionActionText}>{busyId === item.id ? 'Saving…' : 'Confirm my arrival'}</Text></Pressable>}
           {item.status === 'CONFIRMED' && item.driverArrived && <Text style={styles.body}>Arrival recorded · waiting for owner</Text>}
@@ -275,8 +278,10 @@ function FlowStep({ number, label }: { number: string; label: string }) {
 function bookingStatusMessage(status: string): string {
   switch (status) {
     case 'PENDING_OWNER': return 'Waiting for the owner to review. No payment has been taken.';
-    case 'AWAITING_PAYMENT': return 'The owner accepted. Complete the development checkout to confirm this booking.';
-    case 'CONFIRMED': return 'Booking confirmed by the development payment simulation. Confirm your arrival with the owner.';
+    case 'AWAITING_PAYMENT': return mockPaymentsEnabled
+      ? 'The owner accepted. Complete the development checkout to confirm this booking.'
+      : 'The owner accepted. Payment checkout is not configured, so the booking is not confirmed.';
+    case 'CONFIRMED': return 'Payment was captured and the booking is confirmed. Confirm your arrival with the owner.';
     case 'ARRIVED': return 'Both participants confirmed arrival. Confirm when the charging session starts.';
     case 'IN_PROGRESS': return 'Charging session in progress. Both participants must confirm completion.';
     case 'COMPLETED': return 'Session completed. Share a rating to help other drivers.';

@@ -1,7 +1,8 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
+import { resolveDevelopmentMockPayments } from './apiModes';
 import { resolveApiBaseUrl } from './apiBaseUrl';
-import { readSessionCredentials, saveSessionCredentials, type SessionCredentials } from './session';
+import { clearSessionToken, readSessionCredentials, saveSessionCredentials, type SessionCredentials } from './session';
 
 export type Page<T> = {
   items: T[];
@@ -234,6 +235,8 @@ const API_BASE_URL = resolveApiBaseUrl({
   development: __DEV__,
 });
 
+export const mockPaymentsEnabled = resolveDevelopmentMockPayments(__DEV__, process.env.EXPO_PUBLIC_MOCK_PAYMENTS);
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -251,7 +254,10 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
 	let response = await sendRequest(path, options, token);
 	if (response.status === 401 && token && path !== '/auth/refresh') {
 		const credentials = await refreshAfterUnauthorized(token);
-		if (credentials) response = await sendRequest(path, options, credentials.accessToken);
+		if (credentials) {
+			response = await sendRequest(path, options, credentials.accessToken);
+			if (response.status === 401) await clearSessionToken();
+		}
 	}
 
   if (!response.ok) {
@@ -292,26 +298,44 @@ async function sendRequest(path: string, options: RequestInit, token?: string): 
 async function refreshAfterUnauthorized(usedToken: string): Promise<SessionCredentials | null> {
 	if (refreshInFlight) return refreshInFlight;
 	refreshInFlight = (async () => {
-		try {
-			const stored = await readSessionCredentials();
-			if (!stored) return null;
-			if (stored.accessToken !== usedToken) return stored;
-			if (!stored.refreshToken) return null;
-			const response = await sendRequest('/auth/refresh', {
-				method: 'POST', body: JSON.stringify({ refreshToken: stored.refreshToken }),
-			});
-			if (!response.ok) return null;
-			const refreshed = await response.json() as SessionCredentials;
-			await saveSessionCredentials(refreshed);
-			return refreshed;
-		} catch {
+		const stored = await readSessionCredentials();
+		if (!stored || !stored.refreshToken) {
+			await clearSessionToken();
 			return null;
 		}
+		if (stored.accessToken !== usedToken) return stored;
+		const response = await sendRequest('/auth/refresh', {
+			method: 'POST', body: JSON.stringify({ refreshToken: stored.refreshToken }),
+		});
+		if (!response.ok) {
+			if (response.status === 401 || response.status === 403) await clearSessionToken();
+			throw new ApiError(`Session refresh failed (${response.status}). Sign in again if the session has expired.`, response.status);
+		}
+		const refreshed: unknown = await response.json();
+		if (!isSessionCredentials(refreshed)) {
+			await clearSessionToken();
+			throw new ApiError('The server returned an invalid refreshed session. Sign in again.', 500);
+		}
+		await saveSessionCredentials(refreshed);
+		return refreshed;
 	})();
 	try {
 		return await refreshInFlight;
 	} finally {
 		refreshInFlight = null;
+	}
+}
+
+function isSessionCredentials(value: unknown): value is SessionCredentials {
+	if (typeof value !== 'object' || value === null) return false;
+	const credentials = value as Record<string, unknown>;
+	return typeof credentials.accessToken === 'string' && typeof credentials.refreshToken === 'string' &&
+		typeof credentials.expiresAt === 'string' && typeof credentials.refreshExpiresAt === 'string';
+}
+
+function requireDevelopmentMockPayments(): void {
+	if (!mockPaymentsEnabled) {
+		throw new ApiError('Mock payments are disabled. Enable EXPO_PUBLIC_MOCK_PAYMENTS=true in a development build to use the simulator.', 0);
 	}
 }
 
@@ -444,12 +468,12 @@ export const api = {
     }, token,
   ),
   initiateMockPayment: (token: string, bookingId: string, idempotencyKey: string) => request<Payment>(
-    `/me/bookings/${encodeURIComponent(bookingId)}/payments`, {
+    mockPaymentRequestPath(`/me/bookings/${encodeURIComponent(bookingId)}/payments`), {
       method: 'POST', headers: { 'Idempotency-Key': idempotencyKey },
     }, token,
   ),
   simulateMockPaymentSuccess: (token: string, paymentId: string) => request<Payment>(
-    `/me/payments/${encodeURIComponent(paymentId)}/simulate-success`, { method: 'POST' }, token,
+    mockPaymentRequestPath(`/me/payments/${encodeURIComponent(paymentId)}/simulate-success`), { method: 'POST' }, token,
   ),
   getPaymentStatus: (token: string, paymentId: string) => request<Payment>(
     `/me/payments/${encodeURIComponent(paymentId)}`, {}, token,
@@ -459,4 +483,9 @@ export const api = {
     `/me/notifications/${encodeURIComponent(notificationId)}/read`, { method: 'POST' }, token,
   ),
 };
+
+function mockPaymentRequestPath(path: string): string {
+	requireDevelopmentMockPayments();
+	return path;
+}
 
