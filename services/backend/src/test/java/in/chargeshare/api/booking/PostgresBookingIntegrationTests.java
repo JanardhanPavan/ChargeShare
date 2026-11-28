@@ -38,6 +38,7 @@ import in.chargeshare.api.compatibility.CompatibilityService;
 import in.chargeshare.api.discovery.DiscoveryRepository;
 import in.chargeshare.api.payment.MockPaymentProvider;
 import in.chargeshare.api.payment.PaymentDtos.ProviderPaymentEvent;
+import in.chargeshare.api.payment.PaymentDtos.ProviderEventResult;
 import in.chargeshare.api.payment.PaymentService;
 
 /**
@@ -129,6 +130,7 @@ class PostgresBookingIntegrationTests {
 
 	@AfterEach
 	void removePostgresFixture() {
+		jdbc.update("DELETE FROM user_notifications WHERE booking_id IN (SELECT id FROM bookings WHERE listing_id = ?)", LISTING_ID);
 		jdbc.update("DELETE FROM booking_events WHERE booking_id IN (SELECT id FROM bookings WHERE listing_id = ?)", LISTING_ID);
 		jdbc.update("DELETE FROM payment_provider_events WHERE payment_attempt_id IN (SELECT id FROM payment_attempts WHERE booking_id IN (SELECT id FROM bookings WHERE listing_id = ?))", LISTING_ID);
 		jdbc.update("DELETE FROM payment_attempts WHERE booking_id IN (SELECT id FROM bookings WHERE listing_id = ?)", LISTING_ID);
@@ -278,6 +280,31 @@ class PostgresBookingIntegrationTests {
 	}
 
 	@Test
+	void concurrentDuplicatePaymentWebhookCreatesOneConfirmationAndNotificationPair() throws Exception {
+		var created = transactions.execute(status -> bookings.create(driver(DRIVER_ONE_ID), "pg-pay-race-booking-001", request(VEHICLE_ONE_ID)));
+		transactions.execute(status -> bookings.ownerDecision(owner(), created.booking().id(),
+				new OwnerDecisionRequest("ACCEPT", "Webhook race integration test")));
+		var payment = transactions.execute(status -> payments.initiate(driver(DRIVER_ONE_ID), created.booking().id(), "pg-pay-race-attempt-001"));
+		var event = new ProviderPaymentEvent("pg-pay-race-event-001", payment.id(), payment.providerPaymentReference(), 6000, "INR", "CAPTURED");
+		String signature = paymentProvider.sign(event);
+		var ready = new CountDownLatch(2);
+		var begin = new CountDownLatch(1);
+		try (var executor = Executors.newFixedThreadPool(2)) {
+			var first = executor.submit(() -> concurrentPaymentWebhook(event, signature, ready, begin));
+			var second = executor.submit(() -> concurrentPaymentWebhook(event, signature, ready, begin));
+			assertTrue(ready.await(5, TimeUnit.SECONDS), "Both webhook deliveries should be ready before the race begins");
+			begin.countDown();
+			var firstResult = first.get(10, TimeUnit.SECONDS);
+			var secondResult = second.get(10, TimeUnit.SECONDS);
+			assertEquals(1, (firstResult.replayed() ? 1 : 0) + (secondResult.replayed() ? 1 : 0));
+		}
+		assertEquals("CONFIRMED", transactions.execute(status -> bookings.getForParticipant(driver(DRIVER_ONE_ID), created.booking().id())).status());
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM payment_provider_events WHERE provider_event_id = ?", Integer.class, event.eventId()));
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM booking_events WHERE booking_id = ? AND to_status = 'CONFIRMED'", Integer.class, created.booking().id()));
+		assertEquals(2, jdbc.queryForObject("SELECT count(*) FROM user_notifications WHERE payment_attempt_id = ? AND event_type = 'PAYMENT_CAPTURED'", Integer.class, payment.id()));
+	}
+
+	@Test
 	void confirmedPaymentSupportsTwoPartySessionAndSingleDriverReview() {
 		var created = transactions.execute(status -> bookings.create(driver(DRIVER_ONE_ID), "pg-session-review-001", request(VEHICLE_ONE_ID)));
 		transactions.execute(status -> bookings.ownerDecision(owner(), created.booking().id(),
@@ -354,6 +381,13 @@ class PostgresBookingIntegrationTests {
 		if (!begin.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Session race start timed out");
 		return transactions.execute(status -> bookings.confirmSession(principal, bookingId,
 				new SessionConfirmationRequest("COMPLETE")));
+	}
+
+	private ProviderEventResult concurrentPaymentWebhook(ProviderPaymentEvent event, String signature,
+			CountDownLatch ready, CountDownLatch begin) throws Exception {
+		ready.countDown();
+		if (!begin.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Webhook race start timed out");
+		return transactions.execute(status -> payments.applyProviderEvent(event, signature));
 	}
 
 	private void insertUser(UUID id) {

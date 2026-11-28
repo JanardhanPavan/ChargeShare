@@ -221,6 +221,10 @@ export type Payment = {
   bookingStatus: string;
   replayed: boolean;
 };
+export type UserNotification = {
+  id: string; eventType: string; title: string; message: string; bookingId: string | null;
+  paymentAttemptId: string | null; createdAt: string; readAt: string | null;
+};
 
 const API_BASE_URL = resolveApiBaseUrl({
   configuredUrl: process.env.EXPO_PUBLIC_API_URL,
@@ -446,6 +450,13 @@ export const api = {
   ),
   simulateMockPaymentSuccess: (token: string, paymentId: string) => request<Payment>(
     `/me/payments/${encodeURIComponent(paymentId)}/simulate-success`, { method: 'POST' }, token,
+  ),
+  getPaymentStatus: (token: string, paymentId: string) => request<Payment>(
+    `/me/payments/${encodeURIComponent(paymentId)}`, {}, token,
+  ),
+  getNotifications: (token: string) => request<UserNotification[]>('/me/notifications', {}, token),
+  markNotificationRead: (token: string, notificationId: string) => request<void>(
+    `/me/notifications/${encodeURIComponent(notificationId)}/read`, { method: 'POST' }, token,
   ),
 };
 

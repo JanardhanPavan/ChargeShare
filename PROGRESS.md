@@ -19,11 +19,11 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 - [ ] Native Android/iOS review; Android SDK/adb and EAS credentials are unavailable; iOS requires macOS/Xcode.
 
 ## Phase B — Backend
-- [x] B1 API, Docker Compose/PostGIS, migrations V1–V17 and seed foundations exist. Docker reports PostGIS healthy; the existing catalogue/spatial indexes and clean V1–V17 migration chain were verified.
+- [x] B1 API, Docker Compose/PostGIS, migrations V1–V19 and seed foundations exist. A fresh isolated PostgreSQL/PostGIS database successfully applied all 19 migrations; booking/payment integration checks passed against PostgreSQL 16.4.
 - [x] B2 JWT access sessions (15-minute HS256), one-use rotating refresh tokens (30-day absolute session lifetime), reuse-family revocation, profile/garage, role-based authorization and current/all-session revocation implemented. Development OTP stays profile-gated; Twilio Verify is optional but production delivery is unavailable until credentials are configured.
 - [x] B3 owners can create/edit/pause/activate listings; verified public details expose catalogue connectors, standards, specifications and future schedule only; staff review includes human-readable charger model names; owners can add/remove unused future availability. Nearby discovery uses PostGIS `ST_DWithin`, bounded offset pagination, validated sorting, price/model filters and duration eligibility before counting/paging. Mobile forms, result sorting/price filtering/load-more and detail types match the API. Physical charger evidence and a broader authoritative catalogue remain operational gaps.
 - [x] B4 booking requests validate future availability, verified compatibility, price snapshots, idempotency and interval overlap; per-listing row locks serialize competing reservations, while booking row locks protect audited acceptance/rejection, unpaid cancellation, payment-backed confirmation, in-window session start, two-party completion and one-per-booking reviews. Race tests cover overlapping drivers, duplicate idempotency keys, concurrent completion confirmations, and nonparticipant access. Post-payment cancellation/refund policy is unspecified in requirements and remains deferred.
-- [x] B5 mock HMAC payment callback exists; provider, fees, refunds, payout and settlement remain.
+- [x] B5 mock payment attempts/status, idempotency, HMAC callbacks, duplicate-event protection, failed retries and transactional in-app notification events are implemented. Razorpay Test Mode order/signature client is disabled by default and only accepts `rzp_test_` keys; checkout does not select it. V18 adds an idempotent refund request ledger only; refunds, provider credentials/live processing, fees, payout, settlement, and outbound push remain deferred.
 - [ ] B6 OpenAPI, schema validation, rate limiting, structured logging and error-handling acceptance review.
 - [x] B7 mobile uses the backend for implemented development flows; verify mock isolation and coverage.
 - [ ] B8 contract, UI-to-real-API e2e and k6 baseline evidence.
@@ -38,8 +38,8 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 - [ ] Fresh clone startup, full suites, Lighthouse, mobile/desktop e2e and final security rescan.
 
 ## Current verification snapshot
-- Backend regular suite: 65 tests, 0 failures/errors, 9 opt-in PostgreSQL tests skipped. Production-profile real HTTP checks passed with local networking enabled.
-- PostgreSQL lifecycle integration now contains 9 opt-in tests; the latest host run could not reach the Docker PostGIS endpoint because the published port resolved to a separate local PostgreSQL service. Unit/API checks pass; rerun the opt-in suite through Compose/CI networking.
+- Backend regular suite: 72 tests, 0 failures/errors, 10 opt-in PostgreSQL tests skipped. Production-profile real HTTP checks passed with local networking enabled.
+- All 10 opt-in PostgreSQL lifecycle tests separately passed against a disposable PostgreSQL 16.4/PostGIS 3.4 database on port 15432; Flyway applied V1–V19 cleanly.
 - Backend suite: 54 tests, 0 failures/errors, 6 opt-in PostgreSQL tests skipped. Mobile lint (including e2e files), TypeScript, 11 unit tests, static Expo Web export, eight desktop/mobile E2E tests at 1440 × 900 and 390 × 844, and eight visual-regression snapshots pass. Lighthouse is at or above 90 in all categories on mobile and desktop production previews. Manual vehicle API and booking guard are covered. Local real API tests use synthetic accounts only; no physical charger listing was submitted.
 - Docker image build and local smoke check passed (non-root user, health UP, allowed CORS preflight accepted, production mock/OTP flows unavailable).
 - GitHub Actions workflow defines backend, PostgreSQL, container build, and mobile/Web jobs; YAML was validated locally, remote run awaits repository publishing.

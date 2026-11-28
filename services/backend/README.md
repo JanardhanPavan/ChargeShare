@@ -54,3 +54,11 @@ The six checks cover overlapping concurrent requests, idempotent replay, owner a
 # Account deletion
 
 `DELETE /api/v1/me/account` requires an authenticated user session. It returns `204` after revoking sessions and redacting profile and listing data. It returns `409` while active bookings, payment reconciliation, or disputes remain; staff accounts must use the future staff offboarding workflow. Historical booking/payment/audit records are retained against a phone-free tombstone account as described in `docs/security-privacy.md`.
+
+# Payments, refunds, and notifications
+
+Local `dev`/`test` checkout stays on the no-money mock provider. Payment attempts are idempotent, driver-only status reads are available at `GET /api/v1/me/payments/{paymentId}`, signed webhook event IDs are deduplicated, and verified payment-state changes create persistent in-app notifications. Read the latest 50 at `GET /api/v1/me/notifications`; mark one read with `POST /api/v1/me/notifications/{id}/read`. These events are not delivered by email, SMS, or push.
+
+A server-only Razorpay Test Mode client is available as a sandbox preparation building block. It stays disabled unless `CHARGESHARE_RAZORPAY_SANDBOX_ENABLED=true` and all three server variables are present: `CHARGESHARE_RAZORPAY_KEY_ID` beginning `rzp_test_`, `CHARGESHARE_RAZORPAY_KEY_SECRET`, and `CHARGESHARE_RAZORPAY_WEBHOOK_SECRET`. Keep secrets in a local/deployment secret store. The client is absent in the production profile, rejects live key IDs, and returns only the non-secret test key ID with an order. It provides test-order creation plus checkout and raw-webhook signature verification, but the checkout API still selects the mock provider; there is no active real payment path. Wire a reviewed provider-specific callback and durable event reconciliation before enabling sandbox checkout. See [Razorpay Create an Order](https://razorpay.com/docs/api/orders/create/) and [Razorpay webhook signature validation](https://razorpay.com/docs/webhooks/validate-test/).
+
+Migration V18 adds an idempotent refund request ledger with constrained workflow states. Refund eligibility, fee rules, and settlement policy are deferred in the requirements, so there is no refund request endpoint or provider execution and this table does not move funds.

@@ -38,13 +38,15 @@ Development authentication (only when the `dev` or `test` profile and `chargesha
 Owners can create and edit listings, manage future availability, and pause or activate a reviewed listing. Any listing edit pauses the listing and returns it to staff review; edits are blocked while live bookings depend on the listing. Public listing details expose only approximate coordinates and catalogue connector/specification records. Nearby discovery uses PostGIS radius filtering and supports bounded offset pagination, distance/price/rating/availability sorting, max/min price and charger-model filters, and session-duration matching before totals are calculated.
 
 Booking creation locks the charger listing row for the duration of the transaction, serializing overlapping reservations; PostgreSQL also enforces per-driver idempotency and per-booking review uniqueness. State changes lock the booking row and append audit events. Charging may start only during the reserved interval after both participants confirm arrival, and completion requires both participants. Driver cancellation is supported while owner response or payment is pending. Requirements defer cancellation/refund policy after payment, so confirmed bookings cannot yet be cancelled through a self-service route.
+
+Payment attempts are driver-scoped, idempotent and status-readable; only a verified capture event confirms the booking. Mock callbacks use canonical HMAC-SHA256, while payment event IDs are durably deduplicated and changed-payload replays are rejected. Payment-state notifications are inserted in the same transaction into a user-scoped inbox; push/email/SMS delivery is not configured. An opt-in Razorpay Test Mode client creates paise-denominated orders and verifies checkout/raw webhook HMACs, but the checkout API remains wired only to the no-money mock. Refund request persistence exists without eligibility or processing APIs because the product policy is deferred.
 | Area | Resources |
 |---|---|
 | Identity | `/auth/otp/challenges`, `/auth/otp/sessions`, `/auth/refresh`, `/me`, `/me/sessions/revoke-current`, `/me/sessions/revoke-all`, `/me/vehicles` |
 | Catalogue/garage | `/catalogue/*`, `/compatibility`, `/me/vehicles` |
 | Listing/search | `/listings`, `/listings/{id}/availability`, `/chargers/nearby`, `/stations/nearby` |
 | Booking/session | `/bookings`, `/bookings/{id}`, `/bookings/{id}/session` |
-| Payments | `/bookings/{id}/payment`, `/payments/webhooks/{provider}`, `/payments/{id}/refunds` |
+| Payments/notifications | `/me/bookings/{id}/payments`, `/me/payments/{id}`, `/payments/webhooks/mock`, `/me/notifications` |
 | Marketplace/support | `/owner/earnings`, `/owner/payout-status`, `/support/tickets`, `/disputes` |
 | Admin | `/admin/catalogue`, `/admin/verifications`, `/admin/audit-events` |
 

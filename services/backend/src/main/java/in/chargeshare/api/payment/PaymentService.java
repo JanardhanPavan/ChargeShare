@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import in.chargeshare.api.auth.ChargeSharePrincipal;
+import in.chargeshare.api.notification.NotificationEventService;
 import in.chargeshare.api.payment.PaymentDtos.PaymentResponse;
 import in.chargeshare.api.payment.PaymentDtos.ProviderEventResult;
 import in.chargeshare.api.payment.PaymentDtos.ProviderPaymentEvent;
@@ -26,11 +27,14 @@ public class PaymentService {
 	private final JdbcTemplate jdbc;
 	private final PaymentProvider provider;
 	private final MockPaymentProvider mockProvider;
+	private final NotificationEventService notifications;
 
-	public PaymentService(JdbcTemplate jdbc, PaymentProvider provider, MockPaymentProvider mockProvider) {
+	public PaymentService(JdbcTemplate jdbc, PaymentProvider provider, MockPaymentProvider mockProvider,
+			NotificationEventService notifications) {
 		this.jdbc = jdbc;
 		this.provider = provider;
 		this.mockProvider = mockProvider;
+		this.notifications = notifications;
 	}
 
 	@Transactional
@@ -67,6 +71,16 @@ public class PaymentService {
 			 request_fingerprint, amount_paise, currency, status)
 			VALUES (?, ?, ?, ?, ?, ?, ?, 'INR', 'INITIATED')
 			""", paymentId, bookingId, provider.name(), reference, idempotencyKey, fingerprint, booking.amountPaise());
+		notifications.publish(driver.userId(), "payment:" + paymentId + ":initiated", "PAYMENT_INITIATED",
+			"Checkout ready", "Complete the mock checkout before the booking payment window closes.", bookingId, paymentId);
+		return response(paymentId, false);
+	}
+
+	@Transactional(readOnly = true)
+	public PaymentResponse getForDriver(ChargeSharePrincipal driver, UUID paymentId) {
+		Boolean allowed = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM payment_attempts p JOIN bookings b ON b.id = p.booking_id WHERE p.id = ? AND b.driver_user_id = ?)",
+			Boolean.class, paymentId, driver.userId());
+		if (!Boolean.TRUE.equals(allowed)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment attempt not found");
 		return response(paymentId, false);
 	}
 
@@ -90,8 +104,8 @@ public class PaymentService {
 			(rs, row) -> rs.getObject("booking_id", UUID.class), event.paymentAttemptId());
 		if (seedRows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Payment attempt not found");
 		UUID bookingId = seedRows.getFirst();
-		var bookingRows = jdbc.query("SELECT status, payment_due_at, reservation_expires_at FROM bookings WHERE id = ? FOR UPDATE",
-			(rs, row) -> new LockedBooking(rs.getString("status"),
+		var bookingRows = jdbc.query("SELECT owner_user_id, driver_user_id, status, payment_due_at, reservation_expires_at FROM bookings WHERE id = ? FOR UPDATE",
+			(rs, row) -> new LockedBooking(rs.getObject("owner_user_id", UUID.class), rs.getObject("driver_user_id", UUID.class), rs.getString("status"),
 				instant(rs.getTimestamp("payment_due_at")), rs.getTimestamp("reservation_expires_at").toInstant()), bookingId);
 		var paymentRows = jdbc.query("SELECT provider, provider_payment_reference, amount_paise, currency, status FROM payment_attempts WHERE id = ? FOR UPDATE",
 			(rs, row) -> new LockedPayment(rs.getString("provider"), rs.getString("provider_payment_reference"),
@@ -116,7 +130,12 @@ public class PaymentService {
 		String nextPaymentStatus = payment.status();
 		String storedOutcome = event.outcome();
 		if ("FAILED".equals(event.outcome())) {
-			if ("INITIATED".equals(payment.status())) nextPaymentStatus = "FAILED";
+			if ("INITIATED".equals(payment.status())) {
+				nextPaymentStatus = "FAILED";
+				notifications.publish(booking.driverId(), "payment:" + event.paymentAttemptId() + ":failed", "PAYMENT_FAILED",
+					"Payment did not complete", "No successful payment was recorded. You may retry while the booking payment window is open.",
+					bookingId, event.paymentAttemptId());
+			}
 			else storedOutcome = "IGNORED_AFTER_FINAL_PAYMENT";
 		} else if ("CAPTURED".equals(event.outcome())) {
 			if ("INITIATED".equals(payment.status()) && "AWAITING_PAYMENT".equals(booking.status()) &&
@@ -126,6 +145,8 @@ public class PaymentService {
 				int changed = jdbc.update("UPDATE bookings SET status = 'CONFIRMED', updated_at = now() WHERE id = ? AND status = 'AWAITING_PAYMENT'", bookingId);
 				if (changed != 1) throw new ResponseStatusException(HttpStatus.CONFLICT, "Booking status changed while payment was being confirmed");
 				bookingEvent(bookingId, "AWAITING_PAYMENT", "CONFIRMED", "Verified mock provider callback; no real funds were moved");
+				publishPaymentNotification(booking, event.paymentAttemptId(), "PAYMENT_CAPTURED", "Payment confirmed",
+					"The development payment simulation confirmed the booking. No real money was moved.", bookingId);
 			} else if ("INITIATED".equals(payment.status())) {
 				nextPaymentStatus = "CONFIRMED".equals(booking.status()) ? "DUPLICATE_SUCCESS" : "LATE_SUCCESS";
 				if ("AWAITING_PAYMENT".equals(booking.status())) {
@@ -133,6 +154,10 @@ public class PaymentService {
 					bookingEvent(bookingId, "AWAITING_PAYMENT", "EXPIRED", "Payment callback arrived after the payment window; reconciliation required");
 				}
 				storedOutcome = nextPaymentStatus;
+				if ("LATE_SUCCESS".equals(nextPaymentStatus)) {
+					publishPaymentNotification(booking, event.paymentAttemptId(), "PAYMENT_RECONCILIATION_REQUIRED",
+						"Payment needs review", "A late payment event arrived after the booking payment window and requires support review.", bookingId);
+				}
 			} else {
 				storedOutcome = "IGNORED_AFTER_FINAL_PAYMENT";
 			}
@@ -159,6 +184,13 @@ public class PaymentService {
 			UUID.randomUUID(), bookingId, from, to, note);
 	}
 
+	private void publishPaymentNotification(LockedBooking booking, UUID paymentId, String eventType, String title,
+			String message, UUID bookingId) {
+		String eventKey = "payment:" + paymentId + ":" + eventType.toLowerCase(java.util.Locale.ROOT);
+		notifications.publish(booking.driverId(), eventKey, eventType, title, message, bookingId, paymentId);
+		notifications.publish(booking.ownerId(), eventKey, eventType, title, message, bookingId, paymentId);
+	}
+
 	private static String fingerprint(UUID bookingId, long amountPaise) {
 		return sha256(bookingId + "|" + amountPaise + "|INR");
 	}
@@ -177,6 +209,7 @@ public class PaymentService {
 		java.time.Instant paymentDueAt, java.time.Instant reservationExpiresAt) {}
 	private record PriorPayment(UUID id, String fingerprint) {}
 	private record PaymentSeed(String reference, long amountPaise) {}
-	private record LockedBooking(String status, java.time.Instant paymentDueAt, java.time.Instant reservationExpiresAt) {}
+	private record LockedBooking(UUID ownerId, UUID driverId, String status, java.time.Instant paymentDueAt,
+		java.time.Instant reservationExpiresAt) {}
 	private record LockedPayment(String provider, String reference, long amountPaise, String currency, String status) {}
 }
