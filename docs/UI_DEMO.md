@@ -24,6 +24,12 @@ Sign in with the synthetic demo number documented in [live-demo.md](live-demo.md
 
 ![Driver garage after adding the sourced vehicle on mobile](screens/driver-garage-mobile.png)
 
+If a vehicle is missing from the catalogue, drivers can enter its company, model, 2/3/4-wheeler category, connector type, AC/DC charging rates, and notes. These private garage details are stored as unverified and are excluded from compatibility search and booking until reviewed catalogue data exists.
+
+![Manual vehicle and charging details form on desktop](screens/manual-vehicle-entry-desktop.png)
+
+![Manual vehicle and charging details form on mobile](screens/manual-vehicle-entry-mobile.png)
+
 The desktop and mobile Playwright journey signs in, updates a profile through the API, adds the 2024 Comet EV Executive, and searches the local catalogue. The current database has no verified, scheduled physical charger, so the expected discovery state is empty rather than a fabricated booking.
 
 ![Driver availability search with no verified scheduled chargers on desktop](screens/driver-discovery-empty-desktop.png)
@@ -46,7 +52,8 @@ The Playwright suite verifies the signed-out booking empty state and host bookin
 
 ## What is simulated or unavailable
 
-- OTP is development-only; there is no SMS delivery or identity verification.
+- Local development OTP is not sent by SMS or proof of phone possession. Production phone OTP is available through the Twilio Verify adapter only after deployment supplies Twilio Account SID, Auth Token, and Verify Service SID; no live credentials are in this repository.
+- Face ID/Touch ID/fingerprint can protect a session token in native iOS/Android secure storage after OTP sign-in. A native build and physical enrolled device are needed to exercise it; device hardware is not available in this Windows session. Windows browser login uses SMS OTP when configured; Windows Hello/passkey registration and server verification are not implemented yet.
 - Payments use a development HMAC callback and move no money. Production payments, refunds, and payouts are not connected.
 - The map is schematic with approximate markers; it has no live tiles, routing, or live charger telemetry.
 - Catalogue compatibility is seeded from documented sources. No physical charger listing is currently verified and bookable.
@@ -54,4 +61,4 @@ The Playwright suite verifies the signed-out booking empty state and host bookin
 
 ## Current frontend evidence
 
-Playwright Test is configured for desktop Chromium at 1440 × 900 and mobile Chromium at 390 × 844. All 6 desktop/mobile tests pass, including 8 visual snapshots for Explore, Bookings, Host, and Account; the driver profile/garage/search journey; and host listing validation. Browser page-error and console warning/error checks pass; signed-out route screenshots also assert no horizontal overflow. Lighthouse 13.6.0 on the optimized static production preview scores 91/93/100/100 on mobile and 100/93/100/100 on desktop (Performance/Accessibility/Best Practices/SEO). All journey screenshots are saved under [`docs/screens/`](screens/); bookable listing and payment flows needing a verified physical charger remain unavailable.
+Playwright Test is configured for desktop Chromium at 1440 × 900 and mobile Chromium at 390 × 844. All 8 desktop/mobile tests pass: signed-out routes, driver profile/catalogue/search, host validation, and manual vehicle detail entry with the unverified vehicle excluded from discovery. Eight visual snapshots cover Explore, Bookings, Host, and Account at both viewport sizes. Browser page-error and console warning/error checks pass; signed-out route screenshots also assert no horizontal overflow. Lighthouse 13.6.0 on the optimized static production preview scores 91/93/100/100 on mobile and 100/93/100/100 on desktop (Performance/Accessibility/Best Practices/SEO). Journey screenshots are saved under [`docs/screens/`](screens/); booking still needs a verified physical charger.

@@ -56,19 +56,25 @@ public class ProfileController {
 	public List<VehicleResponse> vehicles(@AuthenticationPrincipal ChargeSharePrincipal user) {
 		return jdbc.query("""
 				SELECT uv.id, uv.vehicle_model_year_id, y.model_year, y.catalogue_status,
-				       m.display_name AS manufacturer, mo.display_name AS model, v.display_name AS variant,
-				       uv.label, uv.created_at
+				       COALESCE(m.display_name, uv.manual_manufacturer) AS manufacturer,
+				       COALESCE(mo.display_name, uv.manual_model) AS model, v.display_name AS variant,
+				       uv.label, uv.created_at, mo.category AS catalogue_category, uv.manual_category,
+				       uv.manual_charger_connector_type, uv.manual_max_ac_kw, uv.manual_max_dc_kw, uv.manual_charging_notes
 				FROM user_vehicles uv
-				JOIN vehicle_model_years y ON y.id = uv.vehicle_model_year_id
-				JOIN vehicle_variants v ON v.id = y.variant_id
-				JOIN vehicle_models mo ON mo.id = v.model_id
-				JOIN vehicle_manufacturers m ON m.id = mo.manufacturer_id
+				LEFT JOIN vehicle_model_years y ON y.id = uv.vehicle_model_year_id
+				LEFT JOIN vehicle_variants v ON v.id = y.variant_id
+				LEFT JOIN vehicle_models mo ON mo.id = v.model_id
+				LEFT JOIN vehicle_manufacturers m ON m.id = mo.manufacturer_id
 				WHERE uv.user_id = ?
 				ORDER BY uv.created_at DESC, uv.id
 				""", (rs, row) -> new VehicleResponse(rs.getObject("id", UUID.class),
-				rs.getObject("vehicle_model_year_id", UUID.class), rs.getInt("model_year"), rs.getString("catalogue_status"),
+				rs.getObject("vehicle_model_year_id", UUID.class), (Integer) rs.getObject("model_year"),
+				rs.getString("catalogue_status") == null ? "UNVERIFIED" : rs.getString("catalogue_status"),
 				rs.getString("manufacturer"), rs.getString("model"), rs.getString("variant"), rs.getString("label"),
-				rs.getTimestamp("created_at").toInstant()), user.userId());
+				rs.getTimestamp("created_at").toInstant(),
+				rs.getString("catalogue_category") == null ? rs.getString("manual_category") : rs.getString("catalogue_category"),
+				rs.getString("manual_charger_connector_type"), rs.getBigDecimal("manual_max_ac_kw"),
+				rs.getBigDecimal("manual_max_dc_kw"), rs.getString("manual_charging_notes")), user.userId());
 	}
 
 	@PostMapping("/vehicles")
@@ -91,6 +97,24 @@ public class ProfileController {
 		} catch (org.springframework.dao.DuplicateKeyException duplicate) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "This vehicle is already in your garage");
 		}
+		return vehicles(user).stream().filter(vehicle -> vehicle.id().equals(id)).findFirst().orElseThrow();
+	}
+
+	@PostMapping("/vehicles/manual")
+	@org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CREATED)
+	@Transactional
+	public VehicleResponse addManualVehicle(@AuthenticationPrincipal ChargeSharePrincipal user,
+			@Valid @RequestBody AddManualVehicleRequest request) {
+		requireActiveAccount(user.userId());
+		UUID id = UUID.randomUUID();
+		jdbc.update("""
+				INSERT INTO user_vehicles (id, user_id, manual_manufacturer, manual_model, manual_category,
+					manual_charger_connector_type, manual_max_ac_kw, manual_max_dc_kw, manual_charging_notes, label)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				""", id, user.userId(), request.manufacturer().trim(), request.model().trim(), request.vehicleCategory(),
+				request.chargerConnectorType().trim(), request.maximumAcChargingKw(), request.maximumDcChargingKw(),
+				request.chargingNotes() == null || request.chargingNotes().isBlank() ? null : request.chargingNotes().trim(),
+				 normalizeLabel(request.label()));
 		return vehicles(user).stream().filter(vehicle -> vehicle.id().equals(id)).findFirst().orElseThrow();
 	}
 

@@ -30,7 +30,7 @@ erDiagram
 - Vehicle catalogue: manufacturers, models, variants, model years, specifications with value/unit, source, verification, applicability, review time and revision.
 - Charger catalogue: manufacturers, models, hardware revisions/specifications, connectors and standards.
 - Compatibility rules: applicability, tri-state outcome, verification, provenance, revision, effective dates, reviewer. Conflicts resolve to UNKNOWN.
-- `user_vehicles` are private garage records referencing a catalogue model-year and do not copy technical facts.
+- `user_vehicles` are private garage records. Catalogue entries reference a model-year; manual entries store the user's company, model, vehicle category and charging details as `UNVERIFIED`. Manual specifications are not compatibility evidence and cannot be used to book until reviewed catalogue compatibility exists.
 - Charger listings reference owner and catalogue revision, separately store physical-equipment claims, protected coordinates and public approximate geometry. Verification evidence is restricted.
 - Availability and blackout windows use UTC intervals plus owner timezone for entry.
 - Bookings store driver, listing, selected vehicle, interval, price snapshot, currency, idempotency key, expiry and state. Events capture actor/reason/time.

@@ -76,6 +76,8 @@ public class BookingService {
 				(rs, row) -> rs.getObject("vehicle_model_year_id", UUID.class), request.userVehicleId(), driver.userId());
 		if (vehicles.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Vehicle not found in your garage");
 		UUID vehicleYearId = vehicles.getFirst();
+		if (vehicleYearId == null) throw new ResponseStatusException(HttpStatus.CONFLICT,
+				"A manually entered vehicle needs verified catalogue compatibility before booking");
 		if (!compatibility.isBookable(vehicleYearId, listing.chargerModelId())) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "Verified charger compatibility is required to book");
 		}

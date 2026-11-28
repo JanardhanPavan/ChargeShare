@@ -126,6 +126,16 @@ class BookingServiceTests {
 	}
 
 	@Test
+	void manuallyEnteredVehicleCannotBookBeforeCompatibilityIsVerified() {
+		jdbc.update("UPDATE user_vehicles SET vehicle_model_year_id = NULL WHERE id = ?", VEHICLE_ID);
+		ResponseStatusException error = assertThrows(ResponseStatusException.class,
+				() -> transactions.execute(status -> service.create(driver, "manual-vehicle-booking-001",
+						request(LISTING_ID, VEHICLE_ID, availableStart, 60))));
+		assertEquals(409, error.getStatusCode().value());
+		assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM bookings", Integer.class));
+	}
+
+	@Test
 	void onlyTheCorrectOwnerOrDriverCanTransitionBooking() {
 		var created = transactions.execute(status -> service.create(driver, "booking-key-0009", request(LISTING_ID, VEHICLE_ID, availableStart, 60)));
 		ChargeSharePrincipal other = principal(UUID.randomUUID(), "DRIVER");

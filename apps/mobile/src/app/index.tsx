@@ -66,8 +66,9 @@ export default function DiscoveryScreen() {
         const garage = await api.getVehicles(savedToken);
         if (!active) return;
         setVehicles(garage);
-        const vehicle = garage.find((item) => item.catalogueStatus === 'VERIFIED') ?? garage[0];
-        if (vehicle) { setVehicleYearId(vehicle.vehicleModelYearId); setVehicleId(vehicle.id); }
+        const searchableVehicles = garage.filter((item) => item.vehicleModelYearId !== null);
+        const vehicle = searchableVehicles.find((item) => item.catalogueStatus === 'VERIFIED') ?? searchableVehicles[0];
+        if (vehicle?.vehicleModelYearId) { setVehicleYearId(vehicle.vehicleModelYearId); setVehicleId(vehicle.id); }
       } catch (error) {
         if (active) setMessage(error instanceof Error ? error.message : 'Could not load your garage.');
       }
@@ -225,13 +226,19 @@ export default function DiscoveryScreen() {
             <Text style={styles.emptyCopy}>Your garage is empty. Add a vehicle before searching.</Text>
             <Action label="Manage garage" onPress={() => router.push('/account')} />
           </View>
+        ) : vehicles.every((vehicle) => vehicle.vehicleModelYearId === null) ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyTitle}>Add a verified catalogue vehicle</Text>
+            <Text style={styles.emptyCopy}>Your manual vehicle details are saved, but charger matching needs a verified catalogue record. Add or choose one from your garage to search.</Text>
+            <Action label="Manage garage" onPress={() => router.push('/account')} />
+          </View>
         ) : (
           <>
             <Text style={styles.sectionTitle}>Choose a vehicle</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.vehicleRow}>
-              {vehicles.map((vehicle) => (
+              {vehicles.filter((item) => item.vehicleModelYearId !== null).map((vehicle) => (
                 <Pressable key={vehicle.id} accessibilityRole="radio" accessibilityState={{ checked: vehicleYearId === vehicle.vehicleModelYearId }}
-                  onPress={() => { setVehicleYearId(vehicle.vehicleModelYearId); setVehicleId(vehicle.id); }} style={[styles.vehicleChip, vehicleId === vehicle.id && styles.selectedChip]}>
+                  onPress={() => { if (!vehicle.vehicleModelYearId) return; setVehicleYearId(vehicle.vehicleModelYearId); setVehicleId(vehicle.id); }} style={[styles.vehicleChip, vehicleId === vehicle.id && styles.selectedChip]}>
                   <Text style={styles.vehicleName}>{vehicle.label || `${vehicle.manufacturer} ${vehicle.model}`}</Text>
                   <Text style={styles.vehicleYear}>{vehicle.variant} · {vehicle.modelYear}</Text>
                 </Pressable>

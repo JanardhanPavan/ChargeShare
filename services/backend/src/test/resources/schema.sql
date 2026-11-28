@@ -4,7 +4,7 @@ CREATE TABLE vehicle_manufacturers (
     display_name VARCHAR(200) NOT NULL,
     active BOOLEAN NOT NULL DEFAULT TRUE
 );
-CREATE TABLE vehicle_models (id UUID PRIMARY KEY, manufacturer_id UUID, display_name VARCHAR(200), active BOOLEAN);
+CREATE TABLE vehicle_models (id UUID PRIMARY KEY, manufacturer_id UUID, display_name VARCHAR(200), category VARCHAR(30), active BOOLEAN);
 CREATE TABLE vehicle_variants (id UUID PRIMARY KEY, model_id UUID, display_name VARCHAR(200), active BOOLEAN);
 CREATE TABLE vehicle_model_years (
     id UUID PRIMARY KEY, variant_id UUID, model_year SMALLINT, catalogue_status VARCHAR(20), source_id UUID
@@ -60,6 +60,9 @@ CREATE TABLE user_sessions (
 );
 CREATE TABLE user_vehicles (
     id UUID PRIMARY KEY, user_id UUID, vehicle_model_year_id UUID, label VARCHAR(80),
+    manual_manufacturer VARCHAR(120), manual_model VARCHAR(120), manual_category VARCHAR(30),
+    manual_charger_connector_type VARCHAR(80), manual_max_ac_kw NUMERIC(7, 2), manual_max_dc_kw NUMERIC(7, 2),
+    manual_charging_notes VARCHAR(1000),
     created_at TIMESTAMP WITH TIME ZONE DEFAULT now(), UNIQUE (user_id, vehicle_model_year_id, label)
 );
 CREATE TABLE charger_listings (

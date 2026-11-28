@@ -13,7 +13,7 @@ export type Page<T> = {
 export type OtpChallenge = {
   challengeId: string;
   expiresAt: string;
-  developmentCode: string;
+  developmentCode: string | null;
   notice: string;
 };
 
@@ -48,14 +48,28 @@ export type Session = {
 
 export type GarageVehicle = {
   id: string;
-  vehicleModelYearId: string;
-  modelYear: number;
+  vehicleModelYearId: string | null;
+  modelYear: number | null;
   catalogueStatus: string;
   manufacturer: string;
   model: string;
-  variant: string;
+  variant: string | null;
   label: string | null;
   createdAt: string;
+  vehicleCategory: 'TWO_WHEELER' | 'THREE_WHEELER' | 'FOUR_WHEELER' | null;
+  chargerConnectorType: string | null;
+  maximumAcChargingKw: number | null;
+  maximumDcChargingKw: number | null;
+  chargingNotes: string | null;
+};
+export type ManualVehicleInput = {
+  manufacturer: string;
+  model: string;
+  vehicleCategory: 'TWO_WHEELER' | 'THREE_WHEELER' | 'FOUR_WHEELER';
+  chargerConnectorType: string;
+  maximumAcChargingKw: number | null;
+  maximumDcChargingKw: number | null;
+  chargingNotes: string | null;
 };
 
 export type Manufacturer = { id: string; slug: string; displayName: string };
@@ -262,6 +276,9 @@ export const api = {
   addVehicle: (token: string, vehicleModelYearId: string) => request<GarageVehicle>('/me/vehicles', {
     method: 'POST',
     body: JSON.stringify({ vehicleModelYearId }),
+  }, token),
+  addManualVehicle: (token: string, vehicle: ManualVehicleInput) => request<GarageVehicle>('/me/vehicles/manual', {
+    method: 'POST', body: JSON.stringify(vehicle),
   }, token),
   removeVehicle: (token: string, vehicleId: string) => request<void>(`/me/vehicles/${encodeURIComponent(vehicleId)}`, {
     method: 'DELETE',

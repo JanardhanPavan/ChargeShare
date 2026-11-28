@@ -37,7 +37,7 @@ test('driver signs in, updates profile, adds a catalogue vehicle, and searches a
   await page.goto('/account');
   const phoneE164 = `+9199${String(Date.now()).slice(-8).padStart(8, '0')}`;
   await page.getByLabel('Phone number in E.164 format').fill(phoneE164);
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Send one-time code' }).click();
   await expect(page.getByText('LOCAL TEST CODE · NOT SMS'), 'the OTP challenge must return a local development code').toBeVisible();
   const code = await page.getByText(/^\d{6}$/).innerText();
   await page.getByLabel('Six-digit sign-in code').fill(code);
@@ -84,7 +84,7 @@ test('host dashboard validates a listing without claiming an unverified physical
   await page.goto('/account');
   const phoneE164 = `+9199${String(Date.now()).slice(-8).padStart(8, '0')}`;
   await page.getByLabel('Phone number in E.164 format').fill(phoneE164);
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Send one-time code' }).click();
   await expect(page.getByText('LOCAL TEST CODE · NOT SMS')).toBeVisible();
   const code = await page.getByText(/^\d{6}$/).innerText();
   await page.getByLabel('Six-digit sign-in code').fill(code);
@@ -110,6 +110,42 @@ test('host dashboard validates a listing without claiming an unverified physical
   await expect(page.getByText('Payments are simulated')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('host-listing-validation.png'), fullPage: true });
 
+  expect(browserMessages, browserMessages.join('\n')).toEqual([]);
+});
+
+test('driver can save an unlisted vehicle with its own charging details', async ({ page }, testInfo) => {
+  const browserMessages: string[] = [];
+  page.on('pageerror', (error) => browserMessages.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.type() === 'warning') browserMessages.push(`${message.type()}: ${message.text()}`);
+  });
+
+  await page.goto('/account');
+  const phoneE164 = `+9199${String(Date.now()).slice(-8).padStart(8, '0')}`;
+  await page.getByLabel('Phone number in E.164 format').fill(phoneE164);
+  await page.getByRole('button', { name: 'Send one-time code' }).click();
+  await expect(page.getByText('LOCAL TEST CODE · NOT SMS')).toBeVisible();
+  const code = await page.getByText(/^\d{6}$/).innerText();
+  await page.getByLabel('Six-digit sign-in code').fill(code);
+  await page.getByRole('button', { name: 'Verify and continue' }).click();
+  await expect(page.getByText('Your account')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Add vehicle' }).click();
+  await page.getByRole('button', { name: 'Enter vehicle details' }).click();
+  await page.getByLabel('Vehicle company').fill(`E2E Motors ${testInfo.project.name}`);
+  await page.getByLabel('Vehicle model').fill('Manual Charge Test');
+  await page.getByRole('radio', { name: '4 wheeler' }).click();
+  await page.getByLabel('Charging connector type').fill('CCS2');
+  await page.getByLabel('Maximum AC charging kilowatts').fill('7.4');
+  await page.getByLabel('Maximum DC charging kilowatts').fill('50');
+  await page.getByLabel('Other charging details').fill('Synthetic test details; not verified');
+  await page.screenshot({ path: testInfo.outputPath('manual-vehicle-entry.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Save vehicle details' }).click();
+
+  await expect(page.getByText(/four wheeler · manual details · not verified/)).toBeVisible();
+  await expect(page.getByText('CCS2 · AC 7.4 kW · DC 50 kW')).toBeVisible();
+  await page.getByRole('tablist', { name: 'Primary navigation' }).getByRole('button', { name: 'Explore' }).click();
+  await expect(page.getByText('Add a verified catalogue vehicle')).toBeVisible();
   expect(browserMessages, browserMessages.join('\n')).toEqual([]);
 });
 

@@ -14,13 +14,13 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 ## Phase A — Frontend
 - [x] A1–A7 Web/shared Expo UI, navigation, themes, auth/onboarding, discovery, booking, host, bookings/profile/payments/reviews, accessibility and empty/loading/error states are implemented.
 - [x] A8 Lighthouse >=90 evidence. On the optimized static production preview, Lighthouse scores are mobile 91/93/100/100 and desktop 100/93/100/100 (Performance/Accessibility/Best Practices/SEO). TypeScript, ESLint, 11 unit tests, route smoke, and static Web export pass. Native device performance still needs a physical/device build review.
-- [x] A9 Playwright E2E, visual regression, and demo evidence. Six tests pass at 1440 × 900 desktop and 390 × 844 mobile: signed-out route navigation; driver OTP/profile update, catalogue vehicle registration, and empty discovery search; host listing validation that refuses to claim an unverified physical charger. Eight visual snapshots cover Explore, Bookings, Host, and Account at both viewport sizes. Page-error/console checks pass; signed-out screenshots assert no horizontal overflow. Production Expo static export succeeds. Bookable host/driver interactions remain unavailable until a physical charger is verified and scheduled; no fake listing was created.
+- [x] A9 Playwright E2E, visual regression, and demo evidence. Eight tests pass at 1440 × 900 desktop and 390 × 844 mobile: signed-out navigation; driver OTP/profile/catalogue/search; host listing validation; and manual vehicle entry which stays out of compatibility search. Eight visual snapshots cover Explore, Bookings, Host, and Account at both viewport sizes. Page-error/console checks pass; signed-out screenshots assert no horizontal overflow. Production Expo static export succeeds. Bookable host/driver interactions remain unavailable until a physical charger is verified and scheduled; no fake listing was created.
 - [x] `docs/UI_DEMO.md` run command, route walkthrough, mocked-flow inventory, and Explore desktop/mobile screenshots are present. Full-route visual regression remains part of blocked A9.
 - [ ] Native Android/iOS review; Android SDK/adb and EAS credentials are unavailable; iOS requires macOS/Xcode.
 
 ## Phase B — Backend
-- [x] B1 API, Docker Compose/PostGIS, migrations V1–V14 and seed foundations exist.
-- [x] B2 development identity/profile/garage flows exist; production OTP remains deferred.
+- [x] B1 API, Docker Compose/PostGIS, migrations V1–V16 and seed foundations exist.
+- [x] B2 development identity/profile/garage flows exist; optional production Twilio Verify OTP path is implemented, but deployment credentials are not configured.
 - [x] B3 charger listing, review, availability and discovery APIs exist; physical charger evidence and broader authoritative catalogue remain.
 - [x] B4 booking/session/review lifecycle and PostgreSQL concurrency integration tests exist; refunds/disputes remain.
 - [x] B5 mock HMAC payment callback exists; provider, fees, refunds, payout and settlement remain.
@@ -40,14 +40,14 @@ Source of truth: `docs/requirements.md`, `docs/architecture.md`, `docs/data-mode
 ## Current verification snapshot
 - Backend regular suite: 53 tests, 0 failures/errors, 6 opt-in PostgreSQL tests skipped. Production-profile real HTTP checks passed with local networking enabled.
 - PostgreSQL lifecycle suite separately passed all 6 integration tests.
-- Mobile lint (including e2e files), TypeScript, 11 unit tests, static Expo Web export, six desktop/mobile E2E tests at 1440 × 900 and 390 × 844, and eight visual-regression snapshots pass. Lighthouse is at or above 90 in all categories on mobile and desktop production previews. Local real API tests use synthetic accounts only; no physical charger listing was submitted.
+- Backend suite: 54 tests, 0 failures/errors, 6 opt-in PostgreSQL tests skipped. Mobile lint (including e2e files), TypeScript, 11 unit tests, static Expo Web export, eight desktop/mobile E2E tests at 1440 × 900 and 390 × 844, and eight visual-regression snapshots pass. Lighthouse is at or above 90 in all categories on mobile and desktop production previews. Manual vehicle API and booking guard are covered. Local real API tests use synthetic accounts only; no physical charger listing was submitted.
 - Docker image build and local smoke check passed (non-root user, health UP, allowed CORS preflight accepted, production mock/OTP flows unavailable).
 - GitHub Actions workflow defines backend, PostgreSQL, container build, and mobile/Web jobs; YAML was validated locally, remote run awaits repository publishing.
 - Playwright package and Chromium installed. `npm audit` currently reports 11 vulnerabilities (10 moderate, 1 high); investigate in security phase.
 - Codex MCP config now includes `github`, `playwright`, `context7`, and `filesystem` (filesystem scope: ChargeShare only). GitHub MCP expects `GITHUB_PAT_TOKEN`; Git CLI auth works through the GitHub CLI keyring.
 
 ## Production blockers
-- BLOCKED (needs owner): GitHub sign-in/repository creation and push; native Android/iOS build identity/device acceptance; production OTP, maps, payments/payouts and push credentials/onboarding; hosting/domain/TLS; physical charger evidence/operations; legal/privacy/insurance review; OCPP hardware; independent penetration test and scale target.
+- BLOCKED (needs owner): native Android/iOS device acceptance for biometric unlock; Windows Hello/passkey server integration; Twilio Verify credentials/onboarding for real SMS delivery; maps, payments/payouts and push credentials/onboarding; hosting/domain/TLS; physical charger evidence/operations; legal/privacy/insurance review; OCPP hardware; independent penetration test and scale target.
 - TBD: commercial fee/pricing/cancellation policy and measured pilot SLOs.
 
 ## Security findings

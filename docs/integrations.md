@@ -2,7 +2,9 @@
 
 ## Provider and plugin status
 
-No third-party service has been selected. The mobile/backend scaffolds currently use registry dependencies for Expo, Spring Boot, PostgreSQL/PostGIS, Redis, Flyway, and secure token storage. A development-only mock payment provider exercises callback signing and booking confirmation; it moves no money and is disabled in the production profile. Maps/routing, production OTP/SMS, real marketplace payments/payouts, and push notifications are deferred until coverage, terms, cost, onboarding, and pilot requirements are assessed. Do not install vendor-specific SDKs before that decision. No Codex app plugin is required to build or run the ChargeShare product at this stage.
+The backend now has an optional Twilio Verify SMS adapter for production OTP. It is disabled by default and sends no messages until the production deployment supplies a Twilio Account SID, Auth Token, and Verify Service SID through its secret store. A development-only OTP remains available only in `dev`/`test` and must never be used as production proof. Real marketplace payments/payouts, maps/routing, and push notifications remain deferred until coverage, terms, cost, onboarding, and pilot requirements are assessed. A development-only mock payment provider exercises callback signing and booking confirmation; it moves no money and is disabled in the production profile. No Codex app plugin is required to build or run ChargeShare.
+
+Native iOS/Android apps can optionally protect the local session token with Face ID, Touch ID, or an enrolled Android biometric. This is local device unlock only: biometric templates never leave the device and it is not legal identity verification. A development build is required for device testing and a new native binary is needed after changing the LocalAuthentication config plugin. On Windows web, phone OTP works through the browser; Windows Hello/passkey authentication is not yet connected to the API and must not be presented as enabled.
 
 ## MCP decision
 

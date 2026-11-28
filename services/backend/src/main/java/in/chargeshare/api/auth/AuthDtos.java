@@ -1,12 +1,15 @@
 package in.chargeshare.api.auth;
 
 import java.time.Instant;
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 
 public final class AuthDtos {
 	private AuthDtos() {}
@@ -25,7 +28,19 @@ public final class AuthDtos {
 	public record SessionResponse(String accessToken, String tokenType, Instant expiresAt, ProfileResponse profile) {}
 
 	public record VehicleResponse(UUID id, UUID vehicleModelYearId, Integer modelYear, String catalogueStatus,
-			String manufacturer, String model, String variant, String label, Instant createdAt) {}
+			String manufacturer, String model, String variant, String label, Instant createdAt,
+			String vehicleCategory, String chargerConnectorType, BigDecimal maximumAcChargingKw,
+			BigDecimal maximumDcChargingKw, String chargingNotes) {}
 
 	public record AddVehicleRequest(@NotNull UUID vehicleModelYearId, @Size(max = 80) String label) {}
+
+	public record AddManualVehicleRequest(
+			@NotBlank @Size(max = 120) String manufacturer,
+			@NotBlank @Size(max = 120) String model,
+			@NotBlank @Pattern(regexp = "TWO_WHEELER|THREE_WHEELER|FOUR_WHEELER") String vehicleCategory,
+			@NotBlank @Size(max = 80) String chargerConnectorType,
+			@DecimalMin("0.1") @DecimalMax("250.0") BigDecimal maximumAcChargingKw,
+			@DecimalMin("0.1") @DecimalMax("500.0") BigDecimal maximumDcChargingKw,
+			@Size(max = 1000) String chargingNotes,
+			@Size(max = 80) String label) {}
 }

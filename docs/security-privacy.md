@@ -1,7 +1,7 @@
 # Security, privacy, and safety
 
 ## Access and trust
-Clients are untrusted. Spring Security validates sessions; server records determine roles and ownership. Authorize every object operation. Use established token/session mechanisms and platform secure storage. Development OTP is local-only, prominently labeled, rate-limited and never a production fallback. Production OTP is short-lived and attempt-limited. Admin permissions are narrow and audited. Rate-limit OTP, discovery, booking, uploads and callbacks.
+Clients are untrusted. Spring Security validates sessions; server records determine roles and ownership. Authorize every object operation. Use established token/session mechanisms and platform secure storage. Development OTP is local-only, prominently labeled, rate-limited and never a production fallback. Production SMS OTP is sent and checked by Twilio Verify when configured, and remains short-lived and attempt-limited. Native biometric unlock protects a local device session; biometric data is never sent to ChargeShare and does not establish legal identity. Manual vehicle specifications are unverified user claims and cannot establish compatibility. Admin permissions are narrow and audited. Rate-limit OTP, discovery, booking, uploads and callbacks.
 
 ## Data
 Minimize collection; restrict exact owner location, contact, identity evidence and payout references. Store exact and approximate coordinates separately; reveal access details after justified booking authorization. Redact OTPs, tokens, payment and personal data from logs. Define retention, deletion and consent workflows. TLS and managed encryption/backups are production requirements. Inject secrets at runtime; never bundle or commit them. Validate uploads by size/type/content.

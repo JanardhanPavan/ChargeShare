@@ -124,6 +124,21 @@ class ChargeshareApiApplicationTests {
 				.andExpect(jsonPath("$.variant").value("Long Range"));
 		mockMvc.perform(get("/api/v1/me/vehicles").header("Authorization", authorization))
 				.andExpect(status().isOk()).andExpect(jsonPath("$[0].label").value("Daily EV"));
+		mockMvc.perform(post("/api/v1/me/vehicles/manual").header("Authorization", authorization)
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"manufacturer":"Ather Energy","model":"450X","vehicleCategory":"TWO_WHEELER",
+						 "chargerConnectorType":"Proprietary","maximumAcChargingKw":1.5,"maximumDcChargingKw":null,
+						 "chargingNotes":"User entered; needs a manufacturer source"}
+						"""))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.model").value("450X"))
+				.andExpect(jsonPath("$.vehicleCategory").value("TWO_WHEELER"))
+				.andExpect(jsonPath("$.catalogueStatus").value("UNVERIFIED"))
+				.andExpect(jsonPath("$.chargerConnectorType").value("Proprietary"))
+				.andExpect(jsonPath("$.maximumAcChargingKw").value(1.5));
+		mockMvc.perform(get("/api/v1/me/vehicles").header("Authorization", authorization))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
 		mockMvc.perform(post("/api/v1/me/listings").header("Authorization", authorization)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
