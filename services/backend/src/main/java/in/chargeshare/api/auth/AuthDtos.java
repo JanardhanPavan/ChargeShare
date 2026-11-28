@@ -25,7 +25,13 @@ public final class AuthDtos {
 
 	public record UpdateProfileRequest(@NotBlank @Size(max = 120) String displayName) {}
 
-	public record SessionResponse(String accessToken, String tokenType, Instant expiresAt, ProfileResponse profile) {}
+	public record SessionResponse(String accessToken, String tokenType, Instant expiresAt,
+			String refreshToken, Instant refreshExpiresAt, ProfileResponse profile) {}
+
+	public record RefreshSessionRequest(@NotBlank @Size(max = 200) String refreshToken) {}
+
+	public record RefreshSessionResponse(String accessToken, String tokenType, Instant expiresAt,
+			String refreshToken, Instant refreshExpiresAt) {}
 
 	public record VehicleResponse(UUID id, UUID vehicleModelYearId, Integer modelYear, String catalogueStatus,
 			String manufacturer, String model, String variant, String label, Instant createdAt,

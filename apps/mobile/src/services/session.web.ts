@@ -1,16 +1,22 @@
-// SecureStore is native-only. Web sessions remain in memory and are cleared on reload.
-let webSessionToken: string | null = null;
+import type { SessionCredentials } from './session';
 
-export async function readSessionToken(): Promise<string | null> {
-  return webSessionToken;
+// Browser sessions stay in memory and are cleared on reload.
+let webSessionCredentials: SessionCredentials | null = null;
+
+export async function readSessionCredentials(): Promise<SessionCredentials | null> {
+  return webSessionCredentials;
 }
 
-export async function saveSessionToken(token: string): Promise<void> {
-  webSessionToken = token;
+export async function readSessionToken(): Promise<string | null> {
+  return webSessionCredentials?.accessToken ?? null;
+}
+
+export async function saveSessionCredentials(credentials: SessionCredentials): Promise<void> {
+  webSessionCredentials = credentials;
 }
 
 export async function clearSessionToken(): Promise<void> {
-  webSessionToken = null;
+  webSessionCredentials = null;
 }
 
 export async function hasBiometricSession(): Promise<boolean> {
@@ -21,10 +27,10 @@ export async function biometricLabel(): Promise<string | null> {
   return null;
 }
 
-export async function enableBiometricSession(_token: string): Promise<void> {
+export async function enableBiometricSession(_credentials: SessionCredentials): Promise<void> {
   throw new Error('Device biometrics are not available in this browser. Use Windows Hello passkeys when passkey sign-in is configured.');
 }
 
-export async function unlockBiometricSession(): Promise<string | null> {
+export async function unlockBiometricSession(): Promise<SessionCredentials | null> {
   return null;
 }

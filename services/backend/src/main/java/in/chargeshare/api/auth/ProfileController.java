@@ -131,6 +131,12 @@ public class ProfileController {
 		sessions.revoke(user.sessionId(), user.userId());
 	}
 
+	@PostMapping("/sessions/revoke-all")
+	@org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.NO_CONTENT)
+	public void logoutAll(@AuthenticationPrincipal ChargeSharePrincipal user) {
+		sessions.revokeAll(user.userId());
+	}
+
 	private static String normalizeLabel(String label) {
 		return label == null || label.isBlank() ? null : label.trim();
 	}

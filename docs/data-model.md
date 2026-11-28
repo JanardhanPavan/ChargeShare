@@ -26,7 +26,7 @@ erDiagram
 ```
 
 ## Entities
-- Identity: `app_users`, `user_roles`, short-lived `otp_challenges`, hashed bearer `user_sessions`, and `consents`; one user may be driver and owner. Development codes are bcrypt-hashed, short-lived, one-use, and attempt-limited. The development-only code does not set `phone_verified_at` because it does not prove phone possession. Session bearer values are high-entropy and only their SHA-256 hashes are stored. Admin grants are restricted/audited.
+- Identity: `app_users`, `user_roles`, short-lived `otp_challenges`, hashed JWT `user_sessions`, rotating hashed `user_refresh_tokens`, and `consents`; one user may be driver and owner. Development codes are bcrypt-hashed, short-lived, one-use, and attempt-limited. The development-only code does not set `phone_verified_at` because it does not prove phone possession. Access JWTs expire after 15 minutes and are checked against the current session hash/revocation record; 30-day refresh values are high entropy, one-use, and stored only as SHA-256 hashes. Reuse of a consumed refresh token revokes that session family. Admin grants are restricted/audited.
 - Vehicle catalogue: manufacturers, models, variants, model years, specifications with value/unit, source, verification, applicability, review time and revision.
 - Charger catalogue: manufacturers, models, hardware revisions/specifications, connectors and standards.
 - Compatibility rules: applicability, tri-state outcome, verification, provenance, revision, effective dates, reviewer. Conflicts resolve to UNKNOWN.

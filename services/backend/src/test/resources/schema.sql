@@ -58,6 +58,11 @@ CREATE TABLE user_sessions (
     id UUID PRIMARY KEY, user_id UUID, token_hash CHAR(64) UNIQUE, created_at TIMESTAMP WITH TIME ZONE,
     expires_at TIMESTAMP WITH TIME ZONE, revoked_at TIMESTAMP WITH TIME ZONE
 );
+CREATE TABLE user_refresh_tokens (
+    id UUID PRIMARY KEY, session_id UUID, token_hash CHAR(64) UNIQUE, created_at TIMESTAMP WITH TIME ZONE,
+    expires_at TIMESTAMP WITH TIME ZONE, used_at TIMESTAMP WITH TIME ZONE, revoked_at TIMESTAMP WITH TIME ZONE,
+    replaced_by_id UUID, CHECK (expires_at > created_at), CHECK (replaced_by_id IS NULL OR used_at IS NOT NULL)
+);
 CREATE TABLE user_vehicles (
     id UUID PRIMARY KEY, user_id UUID, vehicle_model_year_id UUID, label VARCHAR(80),
     manual_manufacturer VARCHAR(120), manual_model VARCHAR(120), manual_category VARCHAR(30),

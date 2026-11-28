@@ -16,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import in.chargeshare.api.auth.AuthDtos.OtpChallengeResponse;
-import in.chargeshare.api.auth.AuthDtos.ProfileResponse;
 import in.chargeshare.api.auth.AuthDtos.SessionResponse;
 import in.chargeshare.api.config.JdbcTimes;
 
@@ -25,15 +24,16 @@ import in.chargeshare.api.config.JdbcTimes;
 @Service
 public class OtpService {
 	private static final Duration OTP_TTL = Duration.ofMinutes(5);
-	private static final Duration SESSION_TTL = Duration.ofDays(30);
 	private static final int MAX_ATTEMPTS = 5;
 	private final JdbcTemplate jdbc;
 	private final PasswordEncoder passwordEncoder;
+	private final AuthSessionService sessions;
 	private final SecureRandom random = new SecureRandom();
 
-	public OtpService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder) {
+	public OtpService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder, AuthSessionService sessions) {
 		this.jdbc = jdbc;
 		this.passwordEncoder = passwordEncoder;
+		this.sessions = sessions;
 	}
 
 	@Transactional
@@ -73,17 +73,7 @@ public class OtpService {
 		if (!matches) return Optional.empty();
 
 		UUID userId = findOrCreateUser(challenge.phoneE164());
-		UUID sessionId = UUID.randomUUID();
-		String accessToken = SessionTokens.generate(random);
-		Instant expiresAt = Instant.now().plus(SESSION_TTL);
-		jdbc.update("INSERT INTO user_sessions (id, user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
-				sessionId, userId, SessionTokens.hash(accessToken), JdbcTimes.timestamp(Instant.now()), JdbcTimes.timestamp(expiresAt));
-		var roles = jdbc.query("SELECT role FROM user_roles WHERE user_id = ? ORDER BY role",
-				(rs, row) -> rs.getString("role"), userId);
-		ProfileResponse profile = jdbc.queryForObject("SELECT id, phone_e164, display_name, phone_verified_at FROM app_users WHERE id = ?",
-			(rs, row) -> new ProfileResponse(rs.getObject("id", UUID.class), rs.getString("phone_e164"),
-				rs.getString("display_name"), instant(rs.getTimestamp("phone_verified_at")), roles), userId);
-		return Optional.of(new SessionResponse(accessToken, "Bearer", expiresAt, profile));
+		return Optional.of(sessions.createSession(userId));
 	}
 
 	private UUID findOrCreateUser(String phoneE164) {
@@ -102,5 +92,4 @@ public class OtpService {
 
 	private record Challenge(String phoneE164, String codeHash, Instant expiresAt, Instant consumedAt, int attempts) {}
 	private record ExistingUser(UUID id, boolean deleted) {}
-	private static Instant instant(java.sql.Timestamp value) { return value == null ? null : value.toInstant(); }
 }

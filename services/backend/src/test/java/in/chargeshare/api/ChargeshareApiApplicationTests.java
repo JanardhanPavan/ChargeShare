@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -82,6 +83,8 @@ class ChargeshareApiApplicationTests {
 	@Test
 	void developmentOtpCreatesSessionProfileAndPrivateGarage() throws Exception {
 		mockMvc.perform(get("/api/v1/me")).andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/v1/me").header("Authorization", "Bearer not-a-jwt"))
+				.andExpect(status().isUnauthorized());
 		String phone = "+919876500001";
 		MvcResult challengeResult = mockMvc.perform(post("/api/v1/auth/otp/challenges")
 				.contentType(MediaType.APPLICATION_JSON)
@@ -166,6 +169,77 @@ class ChargeshareApiApplicationTests {
 		mockMvc.perform(post("/api/v1/me/sessions/revoke-current").header("Authorization", authorization))
 				.andExpect(status().isNoContent());
 		mockMvc.perform(get("/api/v1/me").header("Authorization", authorization)).andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void refreshTokensRotateAndReuseRevokesTheWholeSession() throws Exception {
+		String phone = "+919876500004";
+		MvcResult challenge = mockMvc.perform(post("/api/v1/auth/otp/challenges")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"phoneE164\":\"" + phone + "\"}"))
+				.andExpect(status().isOk()).andReturn();
+		String challengeJson = challenge.getResponse().getContentAsString();
+		MvcResult signedIn = mockMvc.perform(post("/api/v1/auth/otp/sessions")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"challengeId\":\"" + jsonString(challengeJson, "challengeId") + "\",\"code\":\"" +
+					jsonString(challengeJson, "developmentCode") + "\"}"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.refreshToken").isNotEmpty())
+				.andReturn();
+		String signedInJson = signedIn.getResponse().getContentAsString();
+		String oldAccessToken = jsonString(signedInJson, "accessToken");
+		String oldRefreshToken = jsonString(signedInJson, "refreshToken");
+		assertTrue(oldAccessToken.chars().filter(ch -> ch == '.').count() == 2, "Access token must be a signed JWT");
+
+		MvcResult refreshResult = mockMvc.perform(post("/api/v1/auth/refresh")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"refreshToken\":\"" + oldRefreshToken + "\"}"))
+				.andExpect(status().isOk())
+				.andReturn();
+		String refreshed = refreshResult.getResponse().getContentAsString();
+		String newAccessToken = jsonString(refreshed, "accessToken");
+		String newRefreshToken = jsonString(refreshed, "refreshToken");
+		assertNotEquals(oldAccessToken, newAccessToken);
+		assertNotEquals(oldRefreshToken, newRefreshToken);
+		mockMvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + oldAccessToken))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + newAccessToken))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(post("/api/v1/auth/refresh")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"refreshToken\":\"" + oldRefreshToken + "\"}"))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + newAccessToken))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/v1/auth/refresh")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"refreshToken\":\"" + newRefreshToken + "\"}"))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void revokeAllSessionsInvalidatesAccessAndRefreshTokens() throws Exception {
+		MvcResult challenge = mockMvc.perform(post("/api/v1/auth/otp/challenges")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"phoneE164\":\"+919876500005\"}"))
+				.andExpect(status().isOk()).andReturn();
+		String challengeJson = challenge.getResponse().getContentAsString();
+		MvcResult signedIn = mockMvc.perform(post("/api/v1/auth/otp/sessions")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("{\"challengeId\":\"" + jsonString(challengeJson, "challengeId") + "\",\"code\":\"" +
+					jsonString(challengeJson, "developmentCode") + "\"}"))
+				.andExpect(status().isOk()).andReturn();
+		String signedInJson = signedIn.getResponse().getContentAsString();
+		String accessToken = jsonString(signedInJson, "accessToken");
+		String refreshToken = jsonString(signedInJson, "refreshToken");
+		mockMvc.perform(post("/api/v1/me/sessions/revoke-all").header("Authorization", "Bearer " + accessToken))
+				.andExpect(status().isNoContent());
+		mockMvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + accessToken))
+				.andExpect(status().isUnauthorized());
+		mockMvc.perform(post("/api/v1/auth/refresh").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"refreshToken\":\"" + refreshToken + "\"}"))
+				.andExpect(status().isUnauthorized());
 	}
 
 	@Test

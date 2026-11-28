@@ -21,7 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 		"spring.jpa.hibernate.ddl-auto=none",
 		"spring.flyway.enabled=false",
 		"chargeshare.cors.allowed-origins=https://app.chargeshare.example",
-		"chargeshare.auth.development-otp-enabled=true"
+		"chargeshare.auth.development-otp-enabled=true",
+		"chargeshare.auth.jwt.secret=test-only-jwt-signing-secret-not-for-deployment"
 })
 @ActiveProfiles("production")
 class ProductionProfileSecurityTests {

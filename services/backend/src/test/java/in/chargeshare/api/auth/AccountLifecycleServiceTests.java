@@ -33,6 +33,7 @@ class AccountLifecycleServiceTests {
 		transactions = new TransactionTemplate(new DataSourceTransactionManager(source));
 		jdbc.execute("CREATE TABLE app_users (id UUID PRIMARY KEY, phone_e164 VARCHAR(16), display_name VARCHAR(120), phone_verified_at TIMESTAMP WITH TIME ZONE, deleted_at TIMESTAMP WITH TIME ZONE, updated_at TIMESTAMP WITH TIME ZONE)");
 		jdbc.execute("CREATE TABLE user_sessions (id UUID PRIMARY KEY, user_id UUID, revoked_at TIMESTAMP WITH TIME ZONE)");
+		jdbc.execute("CREATE TABLE user_refresh_tokens (id UUID PRIMARY KEY, session_id UUID, revoked_at TIMESTAMP WITH TIME ZONE)");
 		jdbc.execute("CREATE TABLE otp_challenges (phone_e164 VARCHAR(16))");
 		jdbc.execute("CREATE TABLE bookings (id UUID PRIMARY KEY, driver_user_id UUID, owner_user_id UUID, status VARCHAR(30), reservation_expires_at TIMESTAMP WITH TIME ZONE, user_vehicle_id UUID)");
 		jdbc.execute("CREATE TABLE charger_listings (owner_user_id UUID, listing_status VARCHAR(20), verification_status VARCHAR(20), title VARCHAR(120), manual_charger_description VARCHAR(300), address_private VARCHAR(300), exact_latitude DOUBLE PRECISION, exact_longitude DOUBLE PRECISION, approximate_latitude DOUBLE PRECISION, approximate_longitude DOUBLE PRECISION, updated_at TIMESTAMP WITH TIME ZONE)");

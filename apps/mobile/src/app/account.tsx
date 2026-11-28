@@ -19,8 +19,8 @@ import {
   clearSessionToken,
   enableBiometricSession,
   hasBiometricSession,
-  readSessionToken,
-  saveSessionToken,
+  readSessionCredentials,
+  saveSessionCredentials,
   unlockBiometricSession,
 } from '@/services/session';
 import PrimaryTabBar from '../components/PrimaryTabBar';
@@ -79,16 +79,16 @@ export default function AccountScreen() {
   useEffect(() => {
     let mounted = true;
     void (async () => {
-      const [savedToken, savedBiometric, localBiometricName] = await Promise.all([
-        readSessionToken(), hasBiometricSession(), biometricLabel(),
+      const [savedCredentials, savedBiometric, localBiometricName] = await Promise.all([
+        readSessionCredentials(), hasBiometricSession(), biometricLabel(),
       ]);
       if (mounted) {
         setBiometricEnabled(savedBiometric);
         setBiometricName(localBiometricName);
       }
-      if (savedToken) {
+      if (savedCredentials && !savedBiometric) {
         try {
-          await loadAccount(savedToken);
+          await loadAccount(savedCredentials.accessToken);
         } catch (cause) {
           if (cause instanceof ApiError && cause.status === 401) {
             await clearSessionToken();
@@ -132,11 +132,11 @@ export default function AccountScreen() {
     setError(null);
     try {
       const session = await api.verifyOtp(challengeId, code.trim());
-      await saveSessionToken(session.accessToken);
+      await saveSessionCredentials(session);
       await loadAccount(session.accessToken);
       if (biometricEnabled && biometricName) {
         try {
-          await enableBiometricSession(session.accessToken);
+          await enableBiometricSession(session);
         } catch (cause) {
           setError(`Signed in successfully, but ${biometricName} could not be enabled: ${errorMessage(cause)}`);
         }
@@ -190,7 +190,9 @@ export default function AccountScreen() {
     setBusy(true);
     setError(null);
     try {
-      await enableBiometricSession(token);
+      const credentials = await readSessionCredentials();
+      if (!credentials) throw new Error('Sign in again before enabling biometric unlock.');
+      await enableBiometricSession(credentials);
       setBiometricEnabled(true);
       setError(null);
     } catch (cause) {
@@ -204,9 +206,9 @@ export default function AccountScreen() {
     setBusy(true);
     setError(null);
     try {
-      const biometricToken = await unlockBiometricSession();
-      if (!biometricToken) throw new Error('Biometric sign-in was cancelled or is unavailable. Sign in with your phone number instead.');
-      await loadAccount(biometricToken);
+      const credentials = await unlockBiometricSession();
+      if (!credentials) throw new Error('Biometric sign-in was cancelled or is unavailable. Sign in with your phone number instead.');
+      await loadAccount(credentials.accessToken);
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {

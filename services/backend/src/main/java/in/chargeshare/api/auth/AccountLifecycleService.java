@@ -37,6 +37,7 @@ public class AccountLifecycleService {
 
 		jdbc.update("DELETE FROM otp_challenges WHERE phone_e164 = ?", phone);
 		jdbc.update("UPDATE user_sessions SET revoked_at = COALESCE(revoked_at, now()) WHERE user_id = ?", user.userId());
+		jdbc.update("UPDATE user_refresh_tokens SET revoked_at = COALESCE(revoked_at, now()) WHERE session_id IN (SELECT id FROM user_sessions WHERE user_id = ?)", user.userId());
 
 		jdbc.update("UPDATE charger_listings SET listing_status = 'DEACTIVATED', " +
 				"verification_status = CASE WHEN verification_status = 'PENDING_REVIEW' THEN 'REJECTED' ELSE verification_status END, " +

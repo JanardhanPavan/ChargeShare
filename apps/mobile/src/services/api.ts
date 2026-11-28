@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { resolveApiBaseUrl } from './apiBaseUrl';
+import { readSessionCredentials, saveSessionCredentials, type SessionCredentials } from './session';
 
 export type Page<T> = {
   items: T[];
@@ -39,10 +40,8 @@ export type ListingReviewItem = {
   createdAt: string;
 };
 
-export type Session = {
-  accessToken: string;
+export type Session = SessionCredentials & {
   tokenType: 'Bearer';
-  expiresAt: string;
   profile: Profile;
 };
 
@@ -211,25 +210,18 @@ export class ApiError extends Error {
   }
 }
 
+let refreshInFlight: Promise<SessionCredentials | null> | null = null;
+
 async function request<T>(path: string, options: RequestInit = {}, token?: string): Promise<T> {
   if (!API_BASE_URL) {
     throw new ApiError('ChargeShare API URL is not configured for this build. Set EXPO_PUBLIC_API_URL.', 0);
   }
 
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      headers: {
-        Accept: 'application/json',
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...options.headers,
-      },
-    });
-  } catch {
-    throw new ApiError(`Could not reach ChargeShare at ${API_BASE_URL}. Check the API URL and that the backend is running.`, 0);
-  }
+	let response = await sendRequest(path, options, token);
+	if (response.status === 401 && token && path !== '/auth/refresh') {
+		const credentials = await refreshAfterUnauthorized(token);
+		if (credentials) response = await sendRequest(path, options, credentials.accessToken);
+	}
 
   if (!response.ok) {
     let message = `ChargeShare request failed (${response.status}).`;
@@ -248,6 +240,48 @@ async function request<T>(path: string, options: RequestInit = {}, token?: strin
 
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
+}
+
+async function sendRequest(path: string, options: RequestInit, token?: string): Promise<Response> {
+	try {
+		return await fetch(`${API_BASE_URL}${path}`, {
+			...options,
+			headers: {
+				Accept: 'application/json',
+				...(options.body ? { 'Content-Type': 'application/json' } : {}),
+				...(token ? { Authorization: `Bearer ${token}` } : {}),
+				...options.headers,
+			},
+		});
+	} catch {
+		throw new ApiError(`Could not reach ChargeShare at ${API_BASE_URL}. Check the API URL and that the backend is running.`, 0);
+	}
+}
+
+async function refreshAfterUnauthorized(usedToken: string): Promise<SessionCredentials | null> {
+	if (refreshInFlight) return refreshInFlight;
+	refreshInFlight = (async () => {
+		try {
+			const stored = await readSessionCredentials();
+			if (!stored) return null;
+			if (stored.accessToken !== usedToken) return stored;
+			if (!stored.refreshToken) return null;
+			const response = await sendRequest('/auth/refresh', {
+				method: 'POST', body: JSON.stringify({ refreshToken: stored.refreshToken }),
+			});
+			if (!response.ok) return null;
+			const refreshed = await response.json() as SessionCredentials;
+			await saveSessionCredentials(refreshed);
+			return refreshed;
+		} catch {
+			return null;
+		}
+	})();
+	try {
+		return await refreshInFlight;
+	} finally {
+		refreshInFlight = null;
+	}
 }
 
 export const api = {

@@ -6,15 +6,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.List;
 import java.util.UUID;
 
 import in.chargeshare.api.auth.AuthDtos.OtpChallengeResponse;
-import in.chargeshare.api.auth.AuthDtos.ProfileResponse;
 import in.chargeshare.api.auth.AuthDtos.SessionResponse;
 import in.chargeshare.api.config.JdbcTimes;
 import jakarta.validation.Valid;
@@ -42,23 +39,23 @@ import static in.chargeshare.api.auth.AuthDtos.VerifyOtpRequest;
 @RequestMapping("/api/v1/auth/otp")
 public class TwilioOtpController {
 	private static final Duration OTP_TTL = Duration.ofMinutes(5);
-	private static final Duration SESSION_TTL = Duration.ofDays(30);
 	private static final int MAX_ATTEMPTS = 5;
 
 	private final JdbcTemplate jdbc;
 	private final PasswordEncoder passwordEncoder;
+	private final AuthSessionService sessions;
 	private final HttpClient httpClient;
 	private final String accountSid;
 	private final String authToken;
 	private final String verifyServiceSid;
-	private final SecureRandom random = new SecureRandom();
 
-	public TwilioOtpController(JdbcTemplate jdbc, PasswordEncoder passwordEncoder,
+	public TwilioOtpController(JdbcTemplate jdbc, PasswordEncoder passwordEncoder, AuthSessionService sessions,
 			@Value("${chargeshare.auth.twilio.account-sid}") String accountSid,
 			@Value("${chargeshare.auth.twilio.auth-token}") String authToken,
 			@Value("${chargeshare.auth.twilio.verify-service-sid}") String verifyServiceSid) {
 		this.jdbc = jdbc;
 		this.passwordEncoder = passwordEncoder;
+		this.sessions = sessions;
 		this.accountSid = accountSid;
 		this.authToken = authToken;
 		this.verifyServiceSid = verifyServiceSid;
@@ -121,16 +118,7 @@ public class TwilioOtpController {
 		jdbc.update("UPDATE sms_otp_challenges SET consumed_at = now() WHERE id = ?", request.challengeId());
 
 		UUID userId = findOrCreateVerifiedUser(challenge.phoneE164());
-		UUID sessionId = UUID.randomUUID();
-		String accessToken = SessionTokens.generate(random);
-		Instant expiresAt = Instant.now().plus(SESSION_TTL);
-		jdbc.update("INSERT INTO user_sessions (id, user_id, token_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
-				sessionId, userId, SessionTokens.hash(accessToken), JdbcTimes.timestamp(Instant.now()), JdbcTimes.timestamp(expiresAt));
-		List<String> roles = jdbc.query("SELECT role FROM user_roles WHERE user_id = ? ORDER BY role", (rs, row) -> rs.getString("role"), userId);
-		ProfileResponse profile = jdbc.queryForObject("SELECT id, phone_e164, display_name, phone_verified_at FROM app_users WHERE id = ?",
-				(rs, row) -> new ProfileResponse(rs.getObject("id", UUID.class), rs.getString("phone_e164"),
-					rs.getString("display_name"), rs.getTimestamp("phone_verified_at").toInstant(), roles), userId);
-		return ResponseEntity.ok(new SessionResponse(accessToken, "Bearer", expiresAt, profile));
+		return ResponseEntity.ok(sessions.createSession(userId));
 	}
 
 	private UUID findOrCreateVerifiedUser(String phone) {
