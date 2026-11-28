@@ -146,6 +146,27 @@ class BookingServiceTests {
 	}
 
 	@Test
+	void nonParticipantsCannotReadOrMutateAnotherUsersBooking() {
+		var created = transactions.execute(status -> service.create(driver, "booking-access-0001", request(LISTING_ID, VEHICLE_ID, availableStart, 60)));
+		UUID id = created.booking().id();
+		ChargeSharePrincipal outsider = principal(SECOND_DRIVER_ID, "DRIVER");
+
+		assertNotFound(() -> transactions.execute(status -> service.getForParticipant(outsider, id)));
+		assertNotFound(() -> transactions.execute(status -> service.events(outsider, id)));
+		assertNotFound(() -> transactions.execute(status -> service.ownerDecision(outsider, id,
+				new OwnerDecisionRequest("ACCEPT", "Unauthorized"))));
+		assertNotFound(() -> transactions.execute(status -> service.cancel(outsider, id)));
+		assertNotFound(() -> transactions.execute(status -> service.confirmSession(outsider, id,
+				new BookingDtos.SessionConfirmationRequest("ARRIVE"))));
+		assertNotFound(() -> transactions.execute(status -> service.review(outsider, id,
+				new BookingDtos.CreateReviewRequest(5, "Unauthorized review"))));
+
+		assertEquals("PENDING_OWNER", jdbc.queryForObject("SELECT status FROM bookings WHERE id = ?", String.class, id));
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM booking_events WHERE booking_id = ?", Integer.class, id));
+		assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM booking_reviews WHERE booking_id = ?", Integer.class, id));
+	}
+
+	@Test
 	void privateAddressIsHiddenUntilBookingIsConfirmed() {
 		var created = transactions.execute(status -> service.create(driver, "booking-key-0010", request(LISTING_ID, VEHICLE_ID, availableStart, 60)));
 		assertNull(transactions.execute(status -> service.getForParticipant(driver, created.booking().id()).accessAddress()));
@@ -237,6 +258,53 @@ class BookingServiceTests {
 		}
 	}
 
+	@Test
+	void concurrentRetriesWithTheSameIdempotencyKeyCreateOneBooking() throws Exception {
+		var ready = new CountDownLatch(2);
+		var begin = new CountDownLatch(1);
+		var executor = Executors.newFixedThreadPool(2);
+		try {
+			var first = executor.submit(() -> concurrentIdempotentCreate(ready, begin));
+			var second = executor.submit(() -> concurrentIdempotentCreate(ready, begin));
+			assertTrue(ready.await(5, TimeUnit.SECONDS));
+			begin.countDown();
+			var firstResult = first.get(10, TimeUnit.SECONDS);
+			var secondResult = second.get(10, TimeUnit.SECONDS);
+			assertEquals(firstResult.booking().id(), secondResult.booking().id());
+			assertEquals(1, (firstResult.replayed() ? 0 : 1) + (secondResult.replayed() ? 0 : 1));
+			assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bookings", Integer.class));
+			assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM booking_events", Integer.class));
+		} finally {
+			begin.countDown();
+			executor.shutdownNow();
+		}
+	}
+
+	@Test
+	void concurrentFinalSessionConfirmationsCompleteExactlyOnce() throws Exception {
+		var created = transactions.execute(status -> service.create(driver, "booking-session-race-01",
+				request(LISTING_ID, VEHICLE_ID, availableStart, 60)));
+		UUID id = created.booking().id();
+		jdbc.update("UPDATE bookings SET status = 'IN_PROGRESS', session_started_at = now() WHERE id = ?", id);
+		var ready = new CountDownLatch(2);
+		var begin = new CountDownLatch(1);
+		var executor = Executors.newFixedThreadPool(2);
+		try {
+			var driverResult = executor.submit(() -> concurrentComplete(driver, id, ready, begin));
+			var ownerResult = executor.submit(() -> concurrentComplete(owner, id, ready, begin));
+			assertTrue(ready.await(5, TimeUnit.SECONDS));
+			begin.countDown();
+			assertTrue(List.of("IN_PROGRESS", "COMPLETED").contains(driverResult.get(10, TimeUnit.SECONDS).status()));
+			assertTrue(List.of("IN_PROGRESS", "COMPLETED").contains(ownerResult.get(10, TimeUnit.SECONDS).status()));
+			assertEquals("COMPLETED", transactions.execute(status -> service.getForParticipant(driver, id)).status());
+			assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM booking_events WHERE booking_id = ? AND to_status = 'COMPLETED'", Integer.class, id));
+			assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bookings WHERE id = ? AND driver_completed_at IS NOT NULL AND owner_completed_at IS NOT NULL", Integer.class, id));
+		} finally {
+			begin.countDown();
+			executor.shutdownNow();
+		}
+	}
+
 	private int concurrentCreate(ChargeSharePrincipal principal, String key, UUID vehicle,
 			CountDownLatch ready, CountDownLatch begin) throws Exception {
 		ready.countDown();
@@ -248,6 +316,26 @@ class BookingServiceTests {
 			if (conflict.getStatusCode().value() != 409) throw conflict;
 			return 0;
 		}
+	}
+
+	private BookingDtos.CreateBookingResult concurrentIdempotentCreate(CountDownLatch ready, CountDownLatch begin) throws Exception {
+		ready.countDown();
+		if (!begin.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Idempotent race start timed out");
+		return transactions.execute(status -> service.create(driver, "booking-idempotency-race-01",
+				request(LISTING_ID, VEHICLE_ID, availableStart, 60)));
+	}
+
+	private BookingDtos.BookingResponse concurrentComplete(ChargeSharePrincipal principal, UUID bookingId,
+			CountDownLatch ready, CountDownLatch begin) throws Exception {
+		ready.countDown();
+		if (!begin.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Session race start timed out");
+		return transactions.execute(status -> service.confirmSession(principal, bookingId,
+				new BookingDtos.SessionConfirmationRequest("COMPLETE")));
+	}
+
+	private static void assertNotFound(Runnable operation) {
+		ResponseStatusException error = assertThrows(ResponseStatusException.class, operation::run);
+		assertEquals(404, error.getStatusCode().value());
 	}
 
 	private static CreateBookingRequest request(UUID listing, UUID vehicle, Instant start, int durationMinutes) {

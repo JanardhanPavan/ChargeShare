@@ -163,6 +163,44 @@ class PostgresBookingIntegrationTests {
 	}
 
 	@Test
+	void concurrentSameKeyRetriesReturnOneBookingAndOneReplay() throws Exception {
+		var ready = new CountDownLatch(2);
+		var begin = new CountDownLatch(1);
+		try (var executor = Executors.newFixedThreadPool(2)) {
+			var first = executor.submit(() -> concurrentIdempotentCreate(ready, begin));
+			var second = executor.submit(() -> concurrentIdempotentCreate(ready, begin));
+			assertTrue(ready.await(5, TimeUnit.SECONDS), "Both idempotent requests should be ready before the race begins");
+			begin.countDown();
+			var firstResult = first.get(10, TimeUnit.SECONDS);
+			var secondResult = second.get(10, TimeUnit.SECONDS);
+			assertEquals(firstResult.booking().id(), secondResult.booking().id());
+			assertEquals(1, (firstResult.replayed() ? 0 : 1) + (secondResult.replayed() ? 0 : 1));
+		}
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bookings WHERE listing_id = ?", Integer.class, LISTING_ID));
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM booking_events e JOIN bookings b ON b.id = e.booking_id WHERE b.listing_id = ?", Integer.class, LISTING_ID));
+	}
+
+	@Test
+	void concurrentFinalSessionConfirmationsCompleteExactlyOnce() throws Exception {
+		var created = transactions.execute(status -> bookings.create(driver(DRIVER_ONE_ID), "pg-session-race-001", request(VEHICLE_ONE_ID)));
+		UUID bookingId = created.booking().id();
+		jdbc.update("UPDATE bookings SET status = 'IN_PROGRESS', session_started_at = now() WHERE id = ?", bookingId);
+		var ready = new CountDownLatch(2);
+		var begin = new CountDownLatch(1);
+		try (var executor = Executors.newFixedThreadPool(2)) {
+			var driverResult = executor.submit(() -> concurrentComplete(driver(DRIVER_ONE_ID), bookingId, ready, begin));
+			var ownerResult = executor.submit(() -> concurrentComplete(owner(), bookingId, ready, begin));
+			assertTrue(ready.await(5, TimeUnit.SECONDS), "Both completion confirmations should be ready before the race begins");
+			begin.countDown();
+			assertTrue(List.of("IN_PROGRESS", "COMPLETED").contains(driverResult.get(10, TimeUnit.SECONDS).status()));
+			assertTrue(List.of("IN_PROGRESS", "COMPLETED").contains(ownerResult.get(10, TimeUnit.SECONDS).status()));
+		}
+		assertEquals("COMPLETED", transactions.execute(status -> bookings.getForParticipant(driver(DRIVER_ONE_ID), bookingId)).status());
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM booking_events WHERE booking_id = ? AND to_status = 'COMPLETED'", Integer.class, bookingId));
+		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bookings WHERE id = ? AND driver_completed_at IS NOT NULL AND owner_completed_at IS NOT NULL", Integer.class, bookingId));
+	}
+
+	@Test
 	void postgisDiscoveryFiltersPaginatesAndSortsMatchingChargers() {
 		Instant requestedEnd = AVAILABLE_START.plusSeconds(1_800);
 		var page = discovery.findNearby(17.385, 78.487, 5_000, AVAILABLE_START, requestedEnd,
@@ -302,6 +340,20 @@ class PostgresBookingIntegrationTests {
 			if (conflict.getStatusCode().value() != 409) throw conflict;
 			return 0;
 		}
+	}
+
+	private BookingDtos.CreateBookingResult concurrentIdempotentCreate(CountDownLatch ready, CountDownLatch begin) throws Exception {
+		ready.countDown();
+		if (!begin.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Idempotent race start timed out");
+		return transactions.execute(status -> bookings.create(driver(DRIVER_ONE_ID), "pg-idempotency-race-001", request(VEHICLE_ONE_ID)));
+	}
+
+	private BookingDtos.BookingResponse concurrentComplete(ChargeSharePrincipal principal, UUID bookingId,
+			CountDownLatch ready, CountDownLatch begin) throws Exception {
+		ready.countDown();
+		if (!begin.await(5, TimeUnit.SECONDS)) throw new IllegalStateException("Session race start timed out");
+		return transactions.execute(status -> bookings.confirmSession(principal, bookingId,
+				new SessionConfirmationRequest("COMPLETE")));
 	}
 
 	private void insertUser(UUID id) {

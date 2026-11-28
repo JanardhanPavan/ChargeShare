@@ -315,3 +315,8 @@
 - Added regression coverage for premature and late starts. Full backend suite: 60 tests, 0 failures/errors, 7 opt-in PostgreSQL tests skipped.
 - Tried the opt-in suite against a disposable database in the healthy Compose PostGIS container. The host JDBC connection reached a different PostgreSQL server on port 5432 and rejected the test role; the temporary Compose database was removed and the existing test role credential restored. Real PostgreSQL lifecycle acceptance remains to rerun through Compose/CI networking.
 - The requirements mention cancellation but defer its commercial policy. Current safe behavior allows driver cancellation before payment confirmation; post-payment cancellation/refund behavior remains unimplemented until policy is defined.
+
+## 2026-11-28 — booking concurrency and authorization regressions
+- Added concurrent same-key booking retry coverage (one created reservation, one idempotent replay) and concurrent two-party session completion coverage (one terminal event, both confirmations persisted), in both H2 service tests and the opt-in PostgreSQL lifecycle suite.
+- Added outsider checks proving nonparticipants receive not-found responses for booking details, event history, owner decisions, cancellation, session confirmation, and reviews, without changing booking state or creating events/reviews.
+- Full backend suite passes 65 tests with 9 opt-in PostgreSQL tests skipped. The PostgreSQL race cases compile and will execute in the Compose/CI integration environment.
