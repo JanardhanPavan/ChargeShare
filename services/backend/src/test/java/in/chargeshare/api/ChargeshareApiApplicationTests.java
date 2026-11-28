@@ -7,6 +7,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,6 +25,8 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 class ChargeshareApiApplicationTests {
 	@Autowired
 	private MockMvc mockMvc;
+	@Autowired
+	private JdbcTemplate jdbc;
 
 	@Test
 	void healthEndpointIsPublicAndVersioned() throws Exception {
@@ -31,6 +34,17 @@ class ChargeshareApiApplicationTests {
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.status").value("UP"))
 				.andExpect(jsonPath("$.application").value("ChargeShare"));
+		mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("UP"));
+		mockMvc.perform(get("/readyz")).andExpect(status().isOk());
+	}
+
+	@Test
+	void openApiIsAvailableInTestProfileAndDocumentsBearerAuthentication() throws Exception {
+		mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.info.title").value("ChargeShare API"))
+				.andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+				.andExpect(jsonPath("$.paths['/api/v1/me'].get").exists());
 	}
 
 	@Test
@@ -38,7 +52,7 @@ class ChargeshareApiApplicationTests {
 		mockMvc.perform(options("/api/v1/auth/otp/challenges")
 				.header("Origin", "http://localhost:8081")
 				.header("Access-Control-Request-Method", "POST")
-				.header("Access-Control-Request-Headers", "authorization,content-type"))
+				.header("Access-Control-Request-Headers", "authorization,content-type,idempotency-key,x-payment-signature"))
 				.andExpect(status().isOk())
 				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
 					.string("Access-Control-Allow-Origin", "http://localhost:8081"));
@@ -46,6 +60,50 @@ class ChargeshareApiApplicationTests {
 				.header("Origin", "https://untrusted.example")
 				.header("Access-Control-Request-Method", "POST"))
 				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void invalidRequestAndUnauthorizedResponsesUseConsistentProblemShape() throws Exception {
+		mockMvc.perform(post("/api/v1/auth/otp/challenges").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"phoneE164\":\"not-a-phone\"}"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.error").value("Bad Request"))
+				.andExpect(jsonPath("$.path").value("/api/v1/auth/otp/challenges"))
+				.andExpect(jsonPath("$.requestId").isNotEmpty())
+				.andExpect(jsonPath("$.validationErrors.phoneE164").exists());
+		mockMvc.perform(get("/api/v1/catalogue/connectors").param("limit", "101"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.requestId").isNotEmpty());
+		mockMvc.perform(get("/api/v1/discovery/chargers"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.status").value(400))
+				.andExpect(jsonPath("$.path").value("/api/v1/discovery/chargers"));
+		mockMvc.perform(get("/api/v1/me"))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401))
+				.andExpect(jsonPath("$.detail").value("Authentication is required or the session is invalid"))
+				.andExpect(jsonPath("$.requestId").isNotEmpty());
+	}
+
+	@Test
+	void expiredServerSessionCannotAccessPrivateApi() throws Exception {
+		String phone = "+919876500019";
+		MvcResult challenge = mockMvc.perform(post("/api/v1/auth/otp/challenges").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"phoneE164\":\"" + phone + "\"}"))
+				.andExpect(status().isOk()).andReturn();
+		String challengeBody = challenge.getResponse().getContentAsString();
+		MvcResult session = mockMvc.perform(post("/api/v1/auth/otp/sessions").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"challengeId\":\"" + jsonString(challengeBody, "challengeId") + "\",\"code\":\"" +
+					jsonString(challengeBody, "developmentCode") + "\"}"))
+				.andExpect(status().isOk()).andReturn();
+		String accessToken = jsonString(session.getResponse().getContentAsString(), "accessToken");
+		jdbc.update("UPDATE user_sessions SET expires_at = ? WHERE user_id = (SELECT id FROM app_users WHERE phone_e164 = ?)",
+				java.sql.Timestamp.from(java.time.Instant.now().minusSeconds(1)), phone);
+		mockMvc.perform(get("/api/v1/me").header("Authorization", "Bearer " + accessToken))
+				.andExpect(status().isUnauthorized())
+				.andExpect(jsonPath("$.status").value(401));
 	}
 
 	@Test

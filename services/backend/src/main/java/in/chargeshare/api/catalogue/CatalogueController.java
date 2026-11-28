@@ -30,7 +30,7 @@ public class CatalogueController {
 	public PageResponse<Manufacturer> vehicleManufacturers(
 			@RequestParam(required = false) @Size(max = 100) String search,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.vehicleManufacturers(search, limit, offset);
 	}
 
@@ -40,7 +40,7 @@ public class CatalogueController {
 			@RequestParam(required = false) @Pattern(regexp = "TWO_WHEELER|THREE_WHEELER|FOUR_WHEELER") String category,
 			@RequestParam(required = false) @Size(max = 100) String search,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.vehicleModels(manufacturerId, category, search, limit, offset);
 	}
 
@@ -49,7 +49,7 @@ public class CatalogueController {
 			@RequestParam UUID modelId,
 			@RequestParam(required = false) @Size(max = 100) String search,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.vehicleVariants(modelId, search, limit, offset);
 	}
 
@@ -57,7 +57,7 @@ public class CatalogueController {
 	public PageResponse<VehicleModelYear> vehicleModelYears(
 			@RequestParam UUID variantId,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.vehicleModelYears(variantId, limit, offset);
 	}
 
@@ -65,7 +65,7 @@ public class CatalogueController {
 	public PageResponse<Specification> vehicleSpecifications(
 			@PathVariable UUID id,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.vehicleSpecifications(id, limit, offset);
 	}
 
@@ -73,7 +73,7 @@ public class CatalogueController {
 	public PageResponse<Manufacturer> chargerManufacturers(
 			@RequestParam(required = false) @Size(max = 100) String search,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.chargerManufacturers(search, limit, offset);
 	}
 
@@ -82,7 +82,7 @@ public class CatalogueController {
 			@RequestParam(required = false) UUID manufacturerId,
 			@RequestParam(required = false) @Size(max = 100) String search,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.chargerModels(manufacturerId, search, limit, offset);
 	}
 
@@ -90,7 +90,7 @@ public class CatalogueController {
 	public PageResponse<Specification> chargerSpecifications(
 			@PathVariable UUID id,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.chargerSpecifications(id, limit, offset);
 	}
 
@@ -98,7 +98,7 @@ public class CatalogueController {
 	public PageResponse<NamedCatalogueValue> connectors(
 			@RequestParam(required = false) @Size(max = 100) String search,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.connectors(search, limit, offset);
 	}
 
@@ -106,7 +106,7 @@ public class CatalogueController {
 	public PageResponse<NamedCatalogueValue> chargingStandards(
 			@RequestParam(required = false) @Size(max = 100) String search,
 			@RequestParam(defaultValue = "50") @Min(1) @Max(100) int limit,
-			@RequestParam(defaultValue = "0") @Min(0) int offset) {
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset) {
 		return catalogue.chargingStandards(search, limit, offset);
 	}
 }

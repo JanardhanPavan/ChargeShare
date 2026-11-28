@@ -43,6 +43,18 @@ class ProductionProfileSecurityTests {
 				"Production must not expose mock payment initiation");
 	}
 
+	@Test
+	void apiDocumentationIsNotPublicInProductionProfile() throws Exception {
+		assertClientError(get("/v3/api-docs"), "OpenAPI document must not be public in production");
+		assertClientError(get("/swagger-ui.html"), "Swagger UI must not be public in production");
+	}
+
+	private int get(String path) throws Exception {
+		String port = environment.getRequiredProperty("local.server.port");
+		HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).GET().build();
+		return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString()).statusCode();
+	}
+
 	private int post(String path, String body) throws Exception {
 		String port = environment.getRequiredProperty("local.server.port");
 		HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))

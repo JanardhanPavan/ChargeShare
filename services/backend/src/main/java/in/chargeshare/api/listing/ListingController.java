@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +29,7 @@ import in.chargeshare.api.listing.ListingDtos.AddAvailabilityRequest;
 import in.chargeshare.api.listing.ListingDtos.AvailabilityResponse;
 
 @RestController
+@SecurityRequirement(name = "bearerAuth")
 @RequestMapping("/api/v1/me/listings")
 public class ListingController {
 	private final JdbcTemplate jdbc;

@@ -12,12 +12,14 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.web.server.ResponseStatusException;
 
 import in.chargeshare.api.auth.ChargeSharePrincipal;
 import in.chargeshare.api.notification.NotificationDtos.NotificationResponse;
 
 @RestController
+@SecurityRequirement(name = "bearerAuth")
 @RequestMapping("/api/v1/me/notifications")
 public class NotificationController {
 	private final JdbcTemplate jdbc;

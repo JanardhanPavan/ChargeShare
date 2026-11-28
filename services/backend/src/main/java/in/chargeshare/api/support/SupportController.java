@@ -15,11 +15,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
 import in.chargeshare.api.auth.ChargeSharePrincipal;
 import in.chargeshare.api.support.SupportDtos.*;
 
 @RestController
+@SecurityRequirement(name = "bearerAuth")
 public class SupportController {
 	private final SupportService support;
 
