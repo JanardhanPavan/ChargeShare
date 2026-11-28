@@ -34,17 +34,22 @@ public class ListingReviewController {
 	public List<ReviewQueueItem> queue(@AuthenticationPrincipal ChargeSharePrincipal admin) {
 		requireAdmin(admin);
 		return jdbc.query("""
-				SELECT id, owner_user_id, charger_model_id, manual_charger_description, title,
+				SELECT l.id, l.owner_user_id, l.charger_model_id, l.manual_charger_description, l.title,
 				       physical_charger_confirmed, safety_requirements_acknowledged,
-				       approximate_latitude, approximate_longitude, price_per_hour_paise, created_at
-				FROM charger_listings WHERE verification_status = 'PENDING_REVIEW'
-				ORDER BY created_at, id LIMIT 100
+				       approximate_latitude, approximate_longitude, price_per_hour_paise, l.created_at,
+				       cm.display_name AS manufacturer_name, m.display_name AS model_name, m.hardware_revision
+				FROM charger_listings l
+				LEFT JOIN charger_models m ON m.id = l.charger_model_id
+				LEFT JOIN charger_manufacturers cm ON cm.id = m.manufacturer_id
+				WHERE l.verification_status = 'PENDING_REVIEW'
+				ORDER BY l.created_at, l.id LIMIT 100
 				""", (rs, row) -> new ReviewQueueItem(rs.getObject("id", UUID.class),
 				rs.getObject("owner_user_id", UUID.class), rs.getObject("charger_model_id", UUID.class),
 				rs.getString("manual_charger_description"), rs.getString("title"),
 				rs.getBoolean("physical_charger_confirmed"), rs.getBoolean("safety_requirements_acknowledged"),
 				rs.getDouble("approximate_latitude"), rs.getDouble("approximate_longitude"),
-				rs.getLong("price_per_hour_paise"), rs.getTimestamp("created_at").toInstant()));
+				rs.getLong("price_per_hour_paise"), rs.getTimestamp("created_at").toInstant(),
+				rs.getString("manufacturer_name"), rs.getString("model_name"), rs.getString("hardware_revision")));
 	}
 
 	@PostMapping("/{listingId}/review")
@@ -87,7 +92,8 @@ public class ListingReviewController {
 			@NotBlank @Size(max = 2000) String reviewNote) {}
 	public record ReviewQueueItem(UUID id, UUID ownerUserId, UUID chargerModelId, String manualChargerDescription,
 			String title, boolean physicalChargerConfirmed, boolean safetyRequirementsAcknowledged,
-			double approximateLatitude, double approximateLongitude, long pricePerHourPaise, Instant createdAt) {}
+		double approximateLatitude, double approximateLongitude, long pricePerHourPaise, Instant createdAt,
+		String manufacturerName, String chargerModelName, String hardwareRevision) {}
 	public record ReviewDecisionResponse(UUID reviewEventId, UUID listingId, String verificationStatus,
 			String listingStatus, Instant reviewedAt) {}
 }

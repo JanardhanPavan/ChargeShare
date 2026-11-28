@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { Metadata } from 'expo-router/server';
-import { ApiError, api, type ChargerSearchResponse, type GarageVehicle } from '../services/api';
+import { ApiError, api, type ChargerListingDetails, type ChargerSearchResponse, type GarageVehicle } from '../services/api';
 import { readSessionToken } from '../services/session';
 import PrimaryTabBar from '../components/PrimaryTabBar';
 import LocalDateTimeField from '../components/LocalDateTimeField';
@@ -40,6 +40,8 @@ export default function DiscoveryScreen() {
   const [startLocal, setStartLocal] = useState(() => formatLocalDateTime(new Date(Date.now() + 60 * 60_000)));
   const [endLocal, setEndLocal] = useState(() => formatLocalDateTime(new Date(Date.now() + 2 * 60 * 60_000)));
   const [results, setResults] = useState<ChargerSearchResponse | null>(null);
+  const [sort, setSort] = useState<'DISTANCE' | 'PRICE' | 'RATING' | 'AVAILABILITY'>('DISTANCE');
+  const [maximumPriceRupees, setMaximumPriceRupees] = useState('');
   const [resultsView, setResultsView] = useState<'list' | 'map'>('list');
   const [selectedMapListingId, setSelectedMapListingId] = useState<string | null>(null);
   const [resultsFetchedAt, setResultsFetchedAt] = useState<number | null>(null);
@@ -96,18 +98,20 @@ export default function DiscoveryScreen() {
     }
   }
 
-  async function search() {
+  async function search(offset = 0, append = false) {
     const lat = Number(latitude);
     const lon = Number(longitude);
     const radiusKm = radiusChoice === 'custom' ? Number(customRadius) : Number(radiusChoice);
     const start = new Date(startLocal);
     const end = new Date(endLocal);
+    const maximumPrice = maximumPriceRupees.trim() ? Number(maximumPriceRupees) : null;
     if (!token) return setMessage('Sign in to select a vehicle from your garage before searching.');
     if (!vehicleYearId) return setMessage('Add a vehicle in your account before searching for compatible chargers.');
     if (!latitude.trim() || !longitude.trim() || !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180) {
       return setMessage('Set a valid search location using device location or manual coordinates.');
     }
     if (!Number.isFinite(radiusKm) || radiusKm < 1 || radiusKm > 100) return setMessage('Search radius must be between 1 and 100 km.');
+    if (maximumPrice !== null && (!Number.isFinite(maximumPrice) || maximumPrice < 0 || maximumPrice > 1_000_000)) return setMessage('Maximum hourly price must be between ₹0 and ₹1,000,000.');
     if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start || start <= new Date()) {
       return setMessage('Choose a future start and end time for your charging search.');
     }
@@ -116,8 +120,9 @@ export default function DiscoveryScreen() {
     setMessage('');
     try {
       const response = await api.searchChargers({ latitude: lat, longitude: lon, radiusKm,
-        vehicleModelYearId: vehicleYearId, startAt: start.toISOString(), endAt: end.toISOString() });
-      setResults(response);
+        vehicleModelYearId: vehicleYearId, startAt: start.toISOString(), endAt: end.toISOString(),
+        offset, sort, ...(maximumPrice === null ? {} : { maximumPricePaise: Math.round(maximumPrice * 100) }) });
+      setResults((current) => append && current ? { ...response, items: [...current.items, ...response.items] } : response);
       setResultsView('list');
       setSelectedMapListingId(response.items[0]?.listingId ?? null);
       setResultsFetchedAt(Date.now());
@@ -163,10 +168,13 @@ export default function DiscoveryScreen() {
   const currentStart = new Date(startLocal);
   const currentEnd = new Date(endLocal);
   const currentRadiusKm = radiusChoice === 'custom' ? Number(customRadius) : Number(radiusChoice);
+  const currentMaximumPricePaise = maximumPriceRupees.trim() && Number.isFinite(Number(maximumPriceRupees))
+    ? Math.round(Number(maximumPriceRupees) * 100) : null;
   const criteriaChanged = results !== null && (!Number.isFinite(currentStart.getTime()) || !Number.isFinite(currentEnd.getTime()) ||
     results.vehicleModelYearId !== vehicleYearId || results.latitude !== Number(latitude) ||
     results.longitude !== Number(longitude) || results.radiusKm !== currentRadiusKm ||
-    new Date(results.startAt).getTime() !== currentStart.getTime() || new Date(results.endAt).getTime() !== currentEnd.getTime());
+    new Date(results.startAt).getTime() !== currentStart.getTime() || new Date(results.endAt).getTime() !== currentEnd.getTime() ||
+    results.sort !== sort || results.maximumPricePaise !== currentMaximumPricePaise);
   const staleResults = results !== null && (resultsStale || criteriaChanged || resultsFetchedAt === null ||
     clockNow - resultsFetchedAt >= SEARCH_FRESHNESS_MS);
 
@@ -273,6 +281,17 @@ export default function DiscoveryScreen() {
             <Text style={styles.locationHint}>Times use your device time zone ({Intl.DateTimeFormat().resolvedOptions().timeZone}).</Text>
             <LocalDateTimeField label="Start date and time" value={startLocal} onChangeText={setStartLocal} />
             <LocalDateTimeField label="End date and time" value={endLocal} onChangeText={setEndLocal} />
+            <Text style={styles.sectionTitle}>Sort results</Text>
+            <View style={styles.radiusGroup}>
+              {(['DISTANCE', 'PRICE', 'RATING', 'AVAILABILITY'] as const).map((value) => (
+                <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: sort === value }}
+                  onPress={() => setSort(value)} style={[styles.radiusChip, sort === value && styles.radiusChipSelected]}>
+                  <Text style={[styles.radiusText, sort === value && styles.radiusTextSelected]}>{value === 'DISTANCE' ? 'Closest' : value === 'PRICE' ? 'Lowest price' : value === 'RATING' ? 'Top rated' : 'Soonest'}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Field label="Maximum price per hour (₹, optional)" value={maximumPriceRupees}
+              onChangeText={(value) => setMaximumPriceRupees(value.replace(/[^0-9.]/g, ''))} placeholder="No maximum" keyboardType="decimal-pad" />
             <Action label={searching ? 'Searching…' : 'Search chargers'} onPress={() => void search()} disabled={searching} />
             {searching && <ActivityIndicator color={GREEN} style={{ marginTop: 12 }} />}
           </>
@@ -285,7 +304,7 @@ export default function DiscoveryScreen() {
             <View style={styles.resultHeader}>
               <View>
                 <Text style={styles.sectionTitle}>Nearby chargers</Text>
-                <Text style={styles.resultCaption}>{results.items.length} scheduled option{results.items.length === 1 ? '' : 's'}</Text>
+                <Text style={styles.resultCaption}>{results.total} scheduled option{results.total === 1 ? '' : 's'}</Text>
               </View>
               <Text style={styles.resultCount}>{results.items.length}</Text>
             </View>
@@ -352,6 +371,8 @@ export default function DiscoveryScreen() {
                     })()}
                   </>
                 )}
+                {results.hasMore && !staleResults && <Action label={searching ? 'Loading…' : `Load more (${results.items.length} of ${results.total})`}
+                  onPress={() => void search(results.items.length, true)} disabled={searching} />}
               </>
             )}
           </View>
@@ -396,6 +417,21 @@ function ChargerCard({ charger, stale, requesting, requestDisabled, onRequest }:
   onRequest: () => void;
 }) {
   const styles = useThemeStyles(baseStyles);
+  const [details, setDetails] = useState<ChargerListingDetails | null>(null);
+  const [loadingDetails, setLoadingDetails] = useState(false);
+  const [detailsMessage, setDetailsMessage] = useState('');
+  async function toggleDetails() {
+    if (details) { setDetails(null); setDetailsMessage(''); return; }
+    setLoadingDetails(true);
+    setDetailsMessage('');
+    try {
+      setDetails(await api.getListingDetails(charger.listingId));
+    } catch (error) {
+      setDetailsMessage(error instanceof ApiError ? error.message : 'Charger details are unavailable right now.');
+    } finally {
+      setLoadingDetails(false);
+    }
+  }
   return (
     <View style={styles.card}>
       <View style={styles.cardTop}>
@@ -418,6 +454,19 @@ function ChargerCard({ charger, stale, requesting, requestDisabled, onRequest }:
         </View>
         <Text style={styles.price}>₹{(charger.pricePerHourPaise / 100).toFixed(2)}<Text style={styles.priceUnit}> / hour</Text></Text>
       </View>
+      <Action label={loadingDetails ? 'Loading charger details…' : details ? 'Hide charger details' : 'View charger details'}
+        disabled={loadingDetails} onPress={() => void toggleDetails()} />
+      {!!detailsMessage && <Text style={styles.locationHint}>{detailsMessage}</Text>}
+      {details && <View style={styles.cardDivider}>
+        <Text style={styles.spec}>{details.chargerModelId
+          ? [details.manufacturerName, details.chargerModelName, details.hardwareRevision && `Revision ${details.hardwareRevision}`].filter(Boolean).join(' · ')
+          : details.manualChargerDescription || 'Charger identification is under manual review.'}</Text>
+        {!!details.connectors.length && <Text style={styles.spec}>Connectors: {details.connectors.map((item) => item.displayName).join(', ')}</Text>}
+        {!!details.chargingStandards.length && <Text style={styles.spec}>Standards: {details.chargingStandards.map((item) => item.displayName).join(', ')}</Text>}
+        {details.specifications.map((item) => <Text key={`${item.key}-${item.verificationStatus}`} style={styles.spec}>
+          {item.key.replaceAll('_', ' ')}: {item.textValue ?? item.numericValue ?? 'Not specified'}{item.unit ? ` ${item.unit}` : ''} · {item.verificationStatus.toLowerCase()}
+        </Text>)}
+      </View>}
       {charger.bookable && !stale ? (
         <Action label={requesting ? 'Sending request…' : 'Request this charger'} disabled={requestDisabled} onPress={onRequest} />
       ) : <Text style={styles.locationHint}>Not requestable · {charger.compatibilityReason.replaceAll('_', ' ').toLowerCase()}{stale ? ' · refresh results first' : ''}</Text>}

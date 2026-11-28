@@ -91,7 +91,9 @@ export default function AdminScreen() {
             <Text style={styles.meta}>Submitted {new Date(item.createdAt).toLocaleString()}</Text>
             <Text style={styles.label}>Owner account</Text><Text selectable style={styles.value}>{item.ownerUserId}</Text>
             <Text style={styles.label}>Charger identification</Text>
-            <Text style={styles.value}>{item.chargerModelId ? `Catalogue model ${item.chargerModelId}` : item.manualChargerDescription || 'No charger description'}</Text>
+            <Text style={styles.value}>{item.chargerModelId
+              ? [item.manufacturerName, item.chargerModelName, item.hardwareRevision].filter(Boolean).join(' · ') || 'Catalogue charger'
+              : item.manualChargerDescription || 'No charger description'}</Text>
             <Text style={styles.label}>Owner attestations</Text>
             <Text style={styles.value}>{item.physicalChargerConfirmed ? 'Physical charger confirmed' : 'Physical charger not confirmed'}</Text>
             <Text style={styles.value}>{item.safetyRequirementsAcknowledged ? 'Safety requirements acknowledged' : 'Safety acknowledgement missing'}</Text>

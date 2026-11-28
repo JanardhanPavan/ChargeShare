@@ -19,6 +19,8 @@ export default function OwnerScreen() {
   const [availability, setAvailability] = useState<Record<string, AvailabilityWindow[]>>({});
   const [ownerBookings, setOwnerBookings] = useState<Booking[]>([]);
   const [title, setTitle] = useState('');
+  const [editingListingId, setEditingListingId] = useState<string | null>(null);
+  const [editingChargerModelId, setEditingChargerModelId] = useState<string | null>(null);
   const [description, setDescription] = useState('');
   const [chargerManufacturers, setChargerManufacturers] = useState<Manufacturer[]>([]);
   const [chargerModels, setChargerModels] = useState<ChargerModel[]>([]);
@@ -64,6 +66,8 @@ export default function OwnerScreen() {
         setAvailability({});
         setOwnerBookings([]);
         setTitle('');
+        setEditingListingId(null);
+        setEditingChargerModelId(null);
         setDescription('');
         setChargerManufacturers([]);
         setChargerModels([]);
@@ -96,7 +100,7 @@ export default function OwnerScreen() {
     const lat = Number(latitude);
     const lon = Number(longitude);
     const hourlyRupees = Number(price);
-    if (!title.trim() || (!selectedCharger && !description.trim()) || !address.trim() || !latitude.trim() || !longitude.trim() || !price.trim() || !chargerConfirmed || !safetyAcknowledged ||
+    if (!title.trim() || (!selectedCharger && !editingChargerModelId && !description.trim()) || !address.trim() || !latitude.trim() || !longitude.trim() || !price.trim() || !chargerConfirmed || !safetyAcknowledged ||
         !Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lon) || lon < -180 || lon > 180 ||
         !Number.isFinite(hourlyRupees) || hourlyRupees < 0) {
       setMessage('Complete each field and confirm the charger and safety acknowledgement.');
@@ -105,14 +109,18 @@ export default function OwnerScreen() {
     setBusy(true);
     setMessage('');
     try {
-      await api.createListing(token, {
-        title: title.trim(), chargerModelId: selectedCharger?.id ?? null,
+      const listingInput = {
+        title: title.trim(), chargerModelId: selectedCharger?.id ?? editingChargerModelId,
         manualChargerDescription: description.trim() || null, latitude: lat, longitude: lon,
         privateAddress: address.trim(), pricePerHourPaise: Math.round(hourlyRupees * 100),
         physicalChargerConfirmed: chargerConfirmed, safetyRequirementsAcknowledged: safetyAcknowledged,
-      });
+      };
+      if (editingListingId) await api.updateListing(token, editingListingId, listingInput);
+      else await api.createListing(token, listingInput);
       if (activeTokenRef.current !== token) return;
       setTitle('');
+      setEditingListingId(null);
+      setEditingChargerModelId(null);
       setDescription('');
       setSelectedCharger(null);
       setSelectedManufacturer(null);
@@ -120,7 +128,9 @@ export default function OwnerScreen() {
       setPrice('');
       setChargerConfirmed(false);
       setSafetyAcknowledged(false);
-      setMessage('Submitted. Your listing stays paused and private while it awaits review.');
+      setMessage(editingListingId
+        ? 'Changes submitted. The listing is paused and returned to staff review.'
+        : 'Submitted. Your listing stays paused and private while it awaits review.');
       await load(token);
     } catch (error) {
       if (activeTokenRef.current === token) setMessage(error instanceof ApiError ? error.message : 'Could not submit this listing.');
@@ -143,6 +153,33 @@ export default function OwnerScreen() {
       setMessage(error instanceof ApiError ? error.message : 'Could not load the charger catalogue. You can still submit the label text for manual review.');
     } finally {
       setCatalogueBusy(false);
+    }
+  }
+
+  async function editListing(listing: ChargerListing) {
+    if (!token) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const details = await api.getMyListingDetails(token, listing.id);
+      if (activeTokenRef.current !== token) return;
+      setEditingListingId(listing.id);
+      setEditingChargerModelId(details.chargerModelId);
+      setTitle(details.title);
+      setDescription(details.manualChargerDescription ?? '');
+      setSelectedCharger(null);
+      setSelectedManufacturer(null);
+      setLatitude(details.latitude?.toString() ?? '');
+      setLongitude(details.longitude?.toString() ?? '');
+      setAddress(details.privateAddress ?? '');
+      setPrice((details.pricePerHourPaise / 100).toString());
+      setChargerConfirmed(true);
+      setSafetyAcknowledged(true);
+      setMessage('Edit the details below. Saving changes sends the listing back for staff review.');
+    } catch (error) {
+      if (activeTokenRef.current === token) setMessage(error instanceof ApiError ? error.message : 'Could not load this listing for editing.');
+    } finally {
+      if (activeTokenRef.current === token) setBusy(false);
     }
   }
 
@@ -215,6 +252,25 @@ export default function OwnerScreen() {
     }
   }
 
+  async function removeAvailability(listing: ChargerListing, window: AvailabilityWindow) {
+    if (!token) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      await api.removeAvailability(token, listing.id, window.id);
+      if (activeTokenRef.current !== token) return;
+      setAvailability((current) => ({
+        ...current,
+        [listing.id]: (current[listing.id] ?? []).filter((item) => item.id !== window.id),
+      }));
+      setMessage('Availability window removed.');
+    } catch (error) {
+      if (activeTokenRef.current === token) setMessage(error instanceof ApiError ? error.message : 'Could not remove this availability window.');
+    } finally {
+      if (activeTokenRef.current === token) setBusy(false);
+    }
+  }
+
   async function decideBooking(booking: Booking, decision: 'ACCEPT' | 'REJECT') {
     if (!token) return;
     setBusy(true);
@@ -272,7 +328,7 @@ export default function OwnerScreen() {
               <View style={styles.formHeading}>
                 <View style={styles.formStep}><Text style={styles.formStepText}>01</Text></View>
                 <View style={styles.formHeadingCopy}>
-              <Text style={styles.cardTitle}>Tell us about your charger</Text>
+              <Text style={styles.cardTitle}>{editingListingId ? 'Edit charger details' : 'Tell us about your charger'}</Text>
                   <Text style={styles.help}>Choose the closest catalogue record when available. Catalogue selection does not verify the physical charger; approval is required before a listing can be booked.</Text>
                 </View>
               </View>
@@ -282,22 +338,23 @@ export default function OwnerScreen() {
                 <View style={styles.selectedCharger}>
                   <Text style={styles.selectedChargerTitle}>{selectedCharger.manufacturerName} · {selectedCharger.displayName}</Text>
                   <Text style={styles.help}>Catalogue status: {selectedCharger.catalogueStatus}{selectedCharger.hardwareRevision ? ` · revision ${selectedCharger.hardwareRevision}` : ''}</Text>
-                  <Pressable accessibilityRole="button" onPress={() => setSelectedCharger(null)}><Text style={styles.changeChoice}>Change charger selection</Text></Pressable>
+                  <Pressable accessibilityRole="button" onPress={() => { setSelectedCharger(null); setEditingChargerModelId(null); }}><Text style={styles.changeChoice}>Change charger selection</Text></Pressable>
                 </View>
               ) : (
                 <>
+                  {editingChargerModelId && <Text style={styles.help}>Current catalogue charger will be kept unless you choose a replacement.</Text>}
                   {!selectedManufacturer && <Action label={catalogueBusy ? 'Loading catalogue…' : catalogueLoaded ? 'Reload charger catalogue' : 'Browse charger catalogue'} onPress={() => void openChargerCatalogue()} disabled={catalogueBusy} secondary />}
                   {catalogueLoaded && !selectedManufacturer && chargerManufacturers.map((manufacturer) => (
                     <Choice key={manufacturer.id} label={manufacturer.displayName} onPress={() => void chooseChargerManufacturer(manufacturer)} />
                   ))}
                   {selectedManufacturer && <>
                     <Pressable accessibilityRole="button" onPress={() => { setSelectedManufacturer(null); setChargerModels([]); }}><Text style={styles.changeChoice}>‹ All charger manufacturers · {selectedManufacturer.displayName}</Text></Pressable>
-                    {chargerModels.map((model) => <Choice key={model.id} label={`${model.displayName}${model.hardwareRevision ? ` · ${model.hardwareRevision}` : ''}`} onPress={() => { setSelectedCharger(model); setDescription(''); setMessage(''); }} />)}
+                    {chargerModels.map((model) => <Choice key={model.id} label={`${model.displayName}${model.hardwareRevision ? ` · ${model.hardwareRevision}` : ''}`} onPress={() => { setSelectedCharger(model); setEditingChargerModelId(model.id); setDescription(''); setMessage(''); }} />)}
                   </>}
                   {catalogueLoaded && selectedManufacturer && chargerModels.length === 0 && !catalogueBusy && <Text style={styles.help}>No models are listed for this manufacturer yet.</Text>}
                 </>
               )}
-              <Field label="Manual charger details or label text (if not listed)" value={description} onChangeText={(value) => { setDescription(value); if (value) setSelectedCharger(null); }} placeholder="Brand, model, or what the label says" multiline />
+              <Field label="Manual charger details or label text (if not listed)" value={description} onChangeText={(value) => { setDescription(value); if (value) { setSelectedCharger(null); setEditingChargerModelId(null); } }} placeholder="Brand, model, or what the label says" multiline />
               <Text style={styles.help}>Manual details help staff review unidentified equipment; they do not establish compatibility.</Text>
               <Text style={styles.fieldGroupTitle}>Location and price</Text>
               <View style={styles.row}>
@@ -310,7 +367,8 @@ export default function OwnerScreen() {
               <Text style={styles.fieldGroupTitle}>Safety confirmation</Text>
               <Check label="I confirm this is the physical charger I have." selected={chargerConfirmed} onPress={() => setChargerConfirmed(!chargerConfirmed)} />
               <Check label="I acknowledge that charger use and paid sharing must follow applicable safety requirements." selected={safetyAcknowledged} onPress={() => setSafetyAcknowledged(!safetyAcknowledged)} />
-              <Action label={busy ? 'Submitting…' : 'Submit for review'} onPress={() => void submit()} disabled={busy} />
+              <Action label={busy ? 'Saving…' : editingListingId ? 'Save changes for review' : 'Submit for review'} onPress={() => void submit()} disabled={busy} />
+              {editingListingId && <Action label="Cancel edit" secondary onPress={() => { setEditingListingId(null); setEditingChargerModelId(null); setTitle(''); setDescription(''); setSelectedCharger(null); setLatitude(''); setLongitude(''); setAddress(''); setPrice(''); setMessage('Edit cancelled.'); }} disabled={busy} />}
               {busy && <ActivityIndicator color={GREEN} />}
               {!!message && <Text accessibilityRole="alert" style={styles.message}>{message}</Text>}
             </View>
@@ -328,8 +386,13 @@ export default function OwnerScreen() {
                 </View>
                 <Text style={styles.help}>{ownerListingGuidance(listing)}</Text>
                 <Text style={styles.help}>₹{(listing.pricePerHourPaise / 100).toFixed(2)} per hour · approximate area {listing.approximateLatitude.toFixed(2)}, {listing.approximateLongitude.toFixed(2)}</Text>
+                <Action label="Edit charger details" secondary onPress={() => void editListing(listing)} disabled={busy} />
                 {(availability[listing.id] ?? []).map((window) => (
-                  <Text key={window.id} style={styles.slot}>{new Date(window.startAt).toLocaleString()} – {new Date(window.endAt).toLocaleString()} · {window.minimumDurationMinutes}–{window.maximumDurationMinutes} min sessions</Text>
+                  <View key={window.id}>
+                    <Text style={styles.slot}>{new Date(window.startAt).toLocaleString()} – {new Date(window.endAt).toLocaleString()} · {window.minimumDurationMinutes}–{window.maximumDurationMinutes} min sessions</Text>
+                    {new Date(window.startAt).getTime() > Date.now() && <Action label="Remove schedule" secondary
+                      onPress={() => void removeAvailability(listing, window)} disabled={busy} />}
+                  </View>
                 ))}
                 {listing.verificationStatus === 'VERIFIED' && (
                   <>

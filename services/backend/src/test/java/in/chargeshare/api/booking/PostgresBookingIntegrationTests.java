@@ -35,6 +35,7 @@ import in.chargeshare.api.booking.BookingDtos.CreateReviewRequest;
 import in.chargeshare.api.booking.BookingDtos.OwnerDecisionRequest;
 import in.chargeshare.api.booking.BookingDtos.SessionConfirmationRequest;
 import in.chargeshare.api.compatibility.CompatibilityService;
+import in.chargeshare.api.discovery.DiscoveryRepository;
 import in.chargeshare.api.payment.MockPaymentProvider;
 import in.chargeshare.api.payment.PaymentDtos.ProviderPaymentEvent;
 import in.chargeshare.api.payment.PaymentService;
@@ -69,6 +70,7 @@ class PostgresBookingIntegrationTests {
 	@Autowired private PaymentService payments;
 	@Autowired private MockPaymentProvider paymentProvider;
 	@Autowired private CompatibilityService compatibility;
+	@Autowired private DiscoveryRepository discovery;
 	@Autowired private PlatformTransactionManager transactionManager;
 	private TransactionTemplate transactions;
 
@@ -158,6 +160,18 @@ class PostgresBookingIntegrationTests {
 		}
 		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM bookings WHERE listing_id = ?", Integer.class, LISTING_ID));
 		assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM booking_events e JOIN bookings b ON b.id = e.booking_id WHERE b.listing_id = ?", Integer.class, LISTING_ID));
+	}
+
+	@Test
+	void postgisDiscoveryFiltersPaginatesAndSortsMatchingChargers() {
+		Instant requestedEnd = AVAILABLE_START.plusSeconds(1_800);
+		var page = discovery.findNearby(17.385, 78.487, 5_000, AVAILABLE_START, requestedEnd,
+				10, 0, "PRICE", 5_000L, 7_000L, CHARGER_MODEL_ID);
+		assertEquals(1L, page.total());
+		assertEquals(1, page.items().size());
+		assertEquals(LISTING_ID, page.items().getFirst().listingId());
+		assertTrue(page.items().getFirst().distanceMetres() < 5_000);
+		assertTrue(!page.hasMore());
 	}
 
 	@Test

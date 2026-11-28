@@ -38,6 +38,9 @@ export type ListingReviewItem = {
   approximateLongitude: number;
   pricePerHourPaise: number;
   createdAt: string;
+  manufacturerName: string | null;
+  chargerModelName: string | null;
+  hardwareRevision: string | null;
 };
 
 export type Session = SessionCredentials & {
@@ -109,6 +112,11 @@ export type ChargerListing = {
   approximateLongitude: number;
   createdAt: string;
 };
+export type OwnerListingDetails = ChargerListing & {
+  latitude: number | null;
+  longitude: number | null;
+  privateAddress: string | null;
+};
 export type AvailabilityWindow = {
   id: string;
   startAt: string;
@@ -146,8 +154,27 @@ export type ChargerSearchResponse = {
   startAt: string;
   endAt: string;
   bookingEnabled: boolean;
+  offset: number;
+  limit: number;
+  total: number;
+  hasMore: boolean;
+  sort: ChargerSort;
+  minimumPricePaise: number | null;
+  maximumPricePaise: number | null;
+  chargerModelId: string | null;
   availabilityNote: string;
   items: ChargerSearchMatch[];
+};
+export type ChargerSort = 'DISTANCE' | 'PRICE' | 'RATING' | 'AVAILABILITY';
+export type ChargerListingDetails = ChargerListing & {
+  connectors: { id: string; displayName: string; verificationStatus: string }[];
+  chargingStandards: { id: string; displayName: string; verificationStatus: string }[];
+  specifications: { key: string; textValue: string | null; numericValue: number | null; unit: string | null; verificationStatus: string }[];
+  availability: AvailabilityWindow[];
+  manufacturerName: string | null;
+  chargerModelName: string | null;
+  hardwareRevision: string | null;
+  chargerCatalogueStatus: string | null;
 };
 export type Booking = {
   id: string;
@@ -332,6 +359,9 @@ export const api = {
     `/catalogue/charger-models?manufacturerId=${encodeURIComponent(manufacturerId)}`,
   ),
   getMyListings: (token: string) => request<ChargerListing[]>('/me/listings', {}, token),
+  getMyListingDetails: (token: string, listingId: string) => request<OwnerListingDetails>(
+    `/me/listings/${encodeURIComponent(listingId)}`, {}, token,
+  ),
   createListing: (token: string, listing: {
     title: string; chargerModelId: string | null; manualChargerDescription: string | null; latitude: number; longitude: number;
     privateAddress: string; pricePerHourPaise: number; physicalChargerConfirmed: boolean;
@@ -351,13 +381,29 @@ export const api = {
       method: 'POST', body: JSON.stringify({ startAt, endAt, minimumDurationMinutes: 30, maximumDurationMinutes: 240, durationStepMinutes: 30 }),
     }, token,
   ),
+  updateListing: (token: string, listingId: string, listing: {
+    title: string; chargerModelId: string | null; manualChargerDescription: string | null; latitude: number; longitude: number;
+    privateAddress: string; pricePerHourPaise: number; physicalChargerConfirmed: boolean;
+    safetyRequirementsAcknowledged: boolean;
+  }) => request<ChargerListing>(`/me/listings/${encodeURIComponent(listingId)}`, { method: 'PUT', body: JSON.stringify(listing) }, token),
+  getListingDetails: (listingId: string) => request<ChargerListingDetails>(`/listings/${encodeURIComponent(listingId)}`),
+  removeAvailability: (token: string, listingId: string, availabilityId: string) => request<void>(
+    `/me/listings/${encodeURIComponent(listingId)}/availability/${encodeURIComponent(availabilityId)}`, { method: 'DELETE' }, token,
+  ),
   searchChargers: (search: {
     latitude: number; longitude: number; radiusKm: number; vehicleModelYearId: string; startAt: string; endAt: string;
+    limit?: number; offset?: number; sort?: ChargerSort; minimumPricePaise?: number; maximumPricePaise?: number; chargerModelId?: string;
   }) => {
     const params = new URLSearchParams({
       latitude: String(search.latitude), longitude: String(search.longitude), radiusKm: String(search.radiusKm),
       vehicleModelYearId: search.vehicleModelYearId, startAt: search.startAt, endAt: search.endAt,
     });
+    params.set('limit', String(search.limit ?? 20));
+    params.set('offset', String(search.offset ?? 0));
+    params.set('sort', search.sort ?? 'DISTANCE');
+    if (search.minimumPricePaise !== undefined) params.set('minimumPricePaise', String(search.minimumPricePaise));
+    if (search.maximumPricePaise !== undefined) params.set('maximumPricePaise', String(search.maximumPricePaise));
+    if (search.chargerModelId) params.set('chargerModelId', search.chargerModelId);
     return request<ChargerSearchResponse>(`/discovery/chargers?${params.toString()}`);
   },
   createBooking: (token: string, idempotencyKey: string, booking: {

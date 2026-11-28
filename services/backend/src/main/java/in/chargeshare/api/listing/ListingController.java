@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -44,6 +45,23 @@ public class ListingController {
 				rs.getString("title"), rs.getString("verification_status"), rs.getString("listing_status"),
 				rs.getLong("price_per_hour_paise"), rs.getDouble("approximate_latitude"),
 				rs.getDouble("approximate_longitude"), rs.getTimestamp("created_at").toInstant()), user.userId());
+	}
+
+	@GetMapping("/{id}")
+	public OwnerListingDetails mineDetails(@AuthenticationPrincipal ChargeSharePrincipal user, @PathVariable UUID id) {
+		List<OwnerListingDetails> found = jdbc.query("""
+				SELECT id, charger_model_id, manual_charger_description, title, verification_status, listing_status,
+				       price_per_hour_paise, approximate_latitude, approximate_longitude, exact_latitude, exact_longitude,
+				       address_private, created_at
+				FROM charger_listings WHERE id = ? AND owner_user_id = ?
+				""", (rs, row) -> new OwnerListingDetails(rs.getObject("id", UUID.class),
+				rs.getObject("charger_model_id", UUID.class), rs.getString("manual_charger_description"),
+				rs.getString("title"), rs.getString("verification_status"), rs.getString("listing_status"),
+				rs.getLong("price_per_hour_paise"), rs.getDouble("approximate_latitude"), rs.getDouble("approximate_longitude"),
+				rs.getObject("exact_latitude", Double.class), rs.getObject("exact_longitude", Double.class),
+				rs.getString("address_private"), rs.getTimestamp("created_at").toInstant()), id, user.userId());
+		if (found.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found");
+		return found.getFirst();
 	}
 
 	@PostMapping
@@ -100,6 +118,47 @@ public class ListingController {
 		return mine(user).stream().filter(listing -> listing.id().equals(id)).findFirst().orElseThrow();
 	}
 
+	@PutMapping("/{id}")
+	@Transactional
+	public ListingResponse update(@AuthenticationPrincipal ChargeSharePrincipal user, @PathVariable UUID id,
+			@Valid @RequestBody CreateListingRequest request) {
+		requireActiveAccount(user.userId());
+		requireOwnedListing(user.userId(), id, true);
+		if (!Boolean.TRUE.equals(request.physicalChargerConfirmed()) || !Boolean.TRUE.equals(request.safetyRequirementsAcknowledged())) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Confirm the physical charger and safety requirements before saving changes");
+		}
+		String manual = normalize(request.manualChargerDescription());
+		if (request.chargerModelId() == null && manual == null) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a catalogue charger or describe the charger for manual review");
+		}
+		if (request.pricePerHourPaise() == null || request.pricePerHourPaise() > 100_000_000L) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hourly price must be between 0 and 100000000 paise");
+		}
+		if (request.chargerModelId() != null && jdbc.queryForList(
+				"SELECT id FROM charger_models WHERE id = ? AND catalogue_status <> 'DEPRECATED'", UUID.class, request.chargerModelId()).isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Charger model not found");
+		}
+		Boolean hasLiveBookings = jdbc.queryForObject("""
+				SELECT EXISTS (SELECT 1 FROM bookings WHERE listing_id = ? AND
+					(status IN ('CONFIRMED','ARRIVED','IN_PROGRESS') OR
+					(status IN ('PENDING_OWNER','AWAITING_PAYMENT') AND reservation_expires_at > now())))
+				""", Boolean.class, id);
+		if (Boolean.TRUE.equals(hasLiveBookings)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Listing details cannot change while bookings are active or awaiting a decision");
+		}
+		double roundedLat = Math.rint(request.latitude() * 100.0) / 100.0;
+		double roundedLon = Math.rint(request.longitude() * 100.0) / 100.0;
+		jdbc.update("""
+				UPDATE charger_listings SET charger_model_id = ?, manual_charger_description = ?, title = ?,
+				 physical_charger_confirmed = true, safety_requirements_acknowledged = true,
+				 exact_latitude = ?, exact_longitude = ?, approximate_latitude = ?, approximate_longitude = ?,
+				 address_private = ?, price_per_hour_paise = ?, verification_status = 'PENDING_REVIEW',
+				 listing_status = 'PAUSED', updated_at = now() WHERE id = ? AND owner_user_id = ?
+				""", request.chargerModelId(), manual, request.title().trim(), request.latitude(), request.longitude(),
+				roundedLat, roundedLon, request.privateAddress().trim(), request.pricePerHourPaise(), id, user.userId());
+		return mine(user).stream().filter(listing -> listing.id().equals(id)).findFirst().orElseThrow();
+	}
+
 	@GetMapping("/{id}/availability")
 	public List<AvailabilityResponse> availability(@AuthenticationPrincipal ChargeSharePrincipal user, @PathVariable UUID id) {
 		requireOwnedListing(user.userId(), id, false);
@@ -135,6 +194,22 @@ public class ListingController {
 				VALUES (?, ?, ?, ?, ?, ?, ?)
 				""", slotId, id, JdbcTimes.timestamp(request.startAt()), JdbcTimes.timestamp(request.endAt()), min, max, step);
 		return availabilityRows(id).stream().filter(window -> window.id().equals(slotId)).findFirst().orElseThrow();
+	}
+
+	@DeleteMapping("/{id}/availability/{availabilityId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	@Transactional
+	public void removeAvailability(@AuthenticationPrincipal ChargeSharePrincipal user, @PathVariable UUID id,
+			@PathVariable UUID availabilityId) {
+		requireActiveAccount(user.userId());
+		requireOwnedListing(user.userId(), id, true);
+		Boolean hasBookings = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM bookings WHERE availability_id = ?)",
+				Boolean.class, availabilityId);
+		if (Boolean.TRUE.equals(hasBookings)) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "Availability cannot be removed because booking history references it");
+		}
+		int deleted = jdbc.update("DELETE FROM charger_availability WHERE id = ? AND listing_id = ? AND start_at > now()", availabilityId, id);
+		if (deleted == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Future availability window not found");
 	}
 
 	@PutMapping("/{id}/activate")
@@ -179,4 +254,8 @@ public class ListingController {
 				(rs, row) -> rs.getObject("id", UUID.class), userId);
 		if (active.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
 	}
+
+	public record OwnerListingDetails(UUID id, UUID chargerModelId, String manualChargerDescription, String title,
+		String verificationStatus, String listingStatus, long pricePerHourPaise, double approximateLatitude,
+		double approximateLongitude, Double latitude, Double longitude, String privateAddress, java.time.Instant createdAt) {}
 }

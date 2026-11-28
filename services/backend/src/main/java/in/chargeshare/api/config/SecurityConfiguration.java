@@ -58,7 +58,7 @@ public class SecurityConfiguration {
 						.requestMatchers(HttpMethod.POST, "/api/v1/payments/webhooks/mock").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/otp/**").permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/refresh").permitAll()
-						.requestMatchers(HttpMethod.GET, "/api/v1/catalogue/**", "/api/v1/compatibility/**", "/api/v1/discovery/**").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/v1/catalogue/**", "/api/v1/compatibility/**", "/api/v1/discovery/**", "/api/v1/listings/**").permitAll()
 						.anyRequest().authenticated())
 				.build();
 	}

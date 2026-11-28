@@ -11,11 +11,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Pattern;
+import org.springframework.validation.annotation.Validated;
+import in.chargeshare.api.catalogue.PageResponse;
 
 import in.chargeshare.api.compatibility.CompatibilityService;
 import in.chargeshare.api.compatibility.CompatibilityResult;
 
 @RestController
+@Validated
 @RequestMapping("/api/v1/discovery/chargers")
 public class DiscoveryController {
 	private final DiscoveryRepository discovery;
@@ -29,7 +35,13 @@ public class DiscoveryController {
 	@GetMapping
 	public SearchResponse search(@RequestParam double latitude, @RequestParam double longitude,
 			@RequestParam double radiusKm, @RequestParam UUID vehicleModelYearId,
-			@RequestParam Instant startAt, @RequestParam Instant endAt) {
+			@RequestParam Instant startAt, @RequestParam Instant endAt,
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int limit,
+			@RequestParam(defaultValue = "0") @Min(0) @Max(100000) int offset,
+			@RequestParam(defaultValue = "DISTANCE") @Pattern(regexp = "DISTANCE|PRICE|RATING|AVAILABILITY") String sort,
+			@RequestParam(required = false) @Min(0) @Max(100000000) Long minimumPricePaise,
+			@RequestParam(required = false) @Min(0) @Max(100000000) Long maximumPricePaise,
+			@RequestParam(required = false) UUID chargerModelId) {
 		if (!Double.isFinite(latitude) || latitude < -90 || latitude > 90 || !Double.isFinite(longitude) || longitude < -180 || longitude > 180 ||
 				!Double.isFinite(radiusKm) || radiusKm < 1 || radiusKm > 100) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Coordinates or search radius are invalid");
@@ -41,9 +53,14 @@ public class DiscoveryController {
 		if (!startAt.isAfter(Instant.now()) || !endAt.isAfter(startAt) || durationMinutes < 15 || durationMinutes > 1440) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Search time must be a future interval of 15 minutes to 24 hours");
 		}
-		var candidates = discovery.findNearby(latitude, longitude, radiusKm * 1000, startAt, endAt);
-		List<ChargerMatch> matches = candidates.stream().map(candidate -> toMatch(vehicleModelYearId, candidate)).toList();
-		return new SearchResponse(latitude, longitude, radiusKm, vehicleModelYearId, startAt, endAt, true,
+		if (minimumPricePaise != null && maximumPricePaise != null && minimumPricePaise > maximumPricePaise) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Minimum price cannot exceed maximum price");
+		}
+		PageResponse<DiscoveryCandidate> candidates = discovery.findNearby(latitude, longitude, radiusKm * 1000, startAt, endAt,
+				limit, offset, sort, minimumPricePaise, maximumPricePaise, chargerModelId);
+		List<ChargerMatch> matches = candidates.items().stream().map(candidate -> toMatch(vehicleModelYearId, candidate)).toList();
+		return new SearchResponse(latitude, longitude, radiusKm, vehicleModelYearId, startAt, endAt, true, offset, limit,
+			candidates.total(), candidates.hasMore(), sort, minimumPricePaise, maximumPricePaise, chargerModelId,
 			"Availability is owner-confirmed schedule data, not live charger status. Owner acceptance does not confirm a paid booking.", matches);
 	}
 
@@ -61,7 +78,8 @@ public class DiscoveryController {
 	}
 
 	public record SearchResponse(double latitude, double longitude, double radiusKm, UUID vehicleModelYearId, Instant startAt,
-			Instant endAt, boolean bookingEnabled, String availabilityNote, List<ChargerMatch> items) {}
+			Instant endAt, boolean bookingEnabled, int offset, int limit, long total, boolean hasMore, String sort,
+			Long minimumPricePaise, Long maximumPricePaise, UUID chargerModelId, String availabilityNote, List<ChargerMatch> items) {}
 	public record ChargerMatch(UUID listingId, String title, double approximateLatitude, double approximateLongitude,
 		double distanceKm, UUID chargerModelId, long pricePerHourPaise, Instant availabilityStart,
 		Instant availabilityEnd, int minimumDurationMinutes, int maximumDurationMinutes, int durationStepMinutes,
